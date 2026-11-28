@@ -8,6 +8,7 @@ import java.util.Set;
 import com.mojang.blaze3d.pipeline.CompiledRenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import me.bewf.luceat.Luceat;
@@ -17,20 +18,30 @@ import me.bewf.luceat.client.config.LuceatConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 
 public final class LuceatClouds {
 	private static final Identifier SHADER = Identifier.fromNamespaceAndPath("luceat", "core/clouds");
 	private static final Map<String, RenderPipeline> PIPELINES = new HashMap<>();
 	private static final Set<String> TRIED = new HashSet<>();
+	private static final Identifier NOISE = Identifier.fromNamespaceAndPath("luceat", "textures/environment/cloud_noise.png");
 	private static boolean raining;
+	private static boolean active;
+	private static AbstractTexture noise;
 	private static boolean announced;
 
 	private LuceatClouds() {
 	}
 
 	public static RenderPipeline choose(RenderPipeline vanilla) {
-		if (!isVanillaClouds(vanilla) || !LuceatConfig.get().luceatClouds || IrisCompat.packOn()) {
+		LuceatConfig config = LuceatConfig.get();
+		if (!isVanillaClouds(vanilla)) {
+			return vanilla;
+		}
+		active = false;
+		if (!config.enabled || !config.luceatClouds || IrisCompat.packOn()) {
 			return vanilla;
 		}
 		RenderPipeline custom = pipeline(wanted(), LuceatConfig.get().cloudQuality);
@@ -42,7 +53,19 @@ public final class LuceatClouds {
 			Luceat.LOGGER.info("Luceat clouds: drawing with the Luceat cloud shader");
 		}
 		CloudUniform.update();
+		active = true;
 		return custom;
+	}
+
+	public static void frame(Vec3 camera, long gameTime, float partial) {
+		CloudUniform.frame(camera, gameTime, partial);
+		noise = Minecraft.getInstance().getTextureManager().getTexture(NOISE);
+	}
+
+	public static void bindNoise(RenderPass pass) {
+		if (active && noise != null) {
+			pass.bindTexture("LuceatNoise", noise.getTextureView(), noise.getSampler());
+		}
 	}
 
 	private static int zeroToOne() {
@@ -115,6 +138,7 @@ public final class LuceatClouds {
 					.withDepthStencilState(base.getDepthStencilState())
 					.withVertexFormat(base.getVertexFormat(), base.getVertexFormatMode())
 					.withCull(false)
+					.withSampler("LuceatNoise")
 					.withShaderDefine("LUCEAT_CUT", type.cut())
 					.withShaderDefine("LUCEAT_DEPTH", type.depth())
 					.withShaderDefine("LUCEAT_LIFT", type.lift())

@@ -3,12 +3,15 @@
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
+#moj_import <minecraft:globals.glsl>
 
 layout(std140) uniform LuceatCloud {
     vec4 CloudSun;
-    vec4 CloudMotion;
+    vec4 CloudCam;
     vec4 CloudMisc;
 };
+
+uniform sampler2D LuceatNoise;
 
 in vec3 rel;
 flat in vec4 cloudTint;
@@ -53,82 +56,39 @@ flat in int keepFaces;
 #define LUCEAT_ZZERO 0
 #endif
 
-const int STEPS = LUCEAT_STEPS;
 const float DEPTH = LUCEAT_DEPTH;
 const float SLAB = LUCEAT_DEPTH * 1.3;
 const float SIGMA = 0.12;
 const float EDGE = mix(0.3, 0.55, LUCEAT_FLAT);
+const float RANGE = 3600.0;
+const float SOFTEN = LUCEAT_FORM == 3 ? 0.55 : 1.0;
+const float HAZE = mix(2400.0, 650.0, LUCEAT_FLAT);
 
 out vec4 fragColor;
 
-float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-
-float hash31(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-}
-
-// The lattice repeats every `period` cells in x and z so the layer wraps at 720 blocks without a seam.
-float noise2(vec2 p, vec2 period) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash21(mod(i, period));
-    float b = hash21(mod(i + vec2(1.0, 0.0), period));
-    float c = hash21(mod(i + vec2(0.0, 1.0), period));
-    float d = hash21(mod(i + vec2(1.0, 1.0), period));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-float noise2(vec2 p, float period) {
-    return noise2(p, vec2(period));
-}
-
-float noise3(vec3 p, float period) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    vec2 m = vec2(period);
-    vec2 a = mod(i.xz, m);
-    vec2 b = mod(i.xz + vec2(1.0, 0.0), m);
-    vec2 c = mod(i.xz + vec2(0.0, 1.0), m);
-    vec2 d = mod(i.xz + vec2(1.0, 1.0), m);
-    float n000 = hash31(vec3(a.x, i.y, a.y));
-    float n100 = hash31(vec3(b.x, i.y, b.y));
-    float n010 = hash31(vec3(a.x, i.y + 1.0, a.y));
-    float n110 = hash31(vec3(b.x, i.y + 1.0, b.y));
-    float n001 = hash31(vec3(c.x, i.y, c.y));
-    float n101 = hash31(vec3(d.x, i.y, d.y));
-    float n011 = hash31(vec3(c.x, i.y + 1.0, c.y));
-    float n111 = hash31(vec3(d.x, i.y + 1.0, d.y));
-    return mix(mix(mix(n000, n100, f.x), mix(n001, n101, f.x), f.z), mix(mix(n010, n110, f.x), mix(n011, n111, f.x), f.z), f.y);
+vec4 tex(vec2 xz, float n) {
+    return texture(LuceatNoise, xz * (n / 720.0));
 }
 
 float coverage(vec2 xz) {
 #if LUCEAT_FORM == 1
-    return 0.65 * noise2(xz / 36.0, 20.0) + 0.35 * noise2(xz / 12.0 + 5.0, 60.0);
+    return 0.6 * tex(xz, 2.0).r + 0.4 * tex(xz + vec2(17.0, 5.0), 5.0).r;
 #elif LUCEAT_FORM == 2
-    float broad = 0.6 * noise2(xz / 120.0, 6.0) + 0.4 * noise2(xz / 48.0 + 17.0, 15.0);
-    vec2 bend = 7.0 * vec2(noise2(xz / 40.0 + 3.0, 18.0), noise2(xz / 40.0 + 9.0, 18.0));
-    vec2 q = xz + bend;
-    float puffs = 0.55 * noise2(vec2(q.x / 24.0, q.y / 9.0), vec2(30.0, 80.0)) + 0.45 * noise2(vec2(q.x / 10.0, q.y / 6.0) + 5.0, vec2(72.0, 120.0));
+    float broad = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 41.0), 2.0).r;
+    vec2 q = xz + 7.0 * (vec2(tex(xz + vec2(3.0, 9.0), 2.0).r, tex(xz + vec2(9.0, 3.0), 2.0).r) - 0.5) * 2.0;
+    float puffs = 0.55 * tex(vec2(q.x * 3.0, q.y * 8.0), 1.0).r + 0.45 * tex(vec2(q.x * 7.0, q.y * 11.0) + 5.0, 1.0).r;
     return broad * (0.25 + 0.95 * puffs);
 #elif LUCEAT_FORM == 3
-    return 0.7 * noise2(xz / 180.0, 4.0) + 0.3 * noise2(xz / 60.0 + 9.0, 12.0);
+    return 0.72 * tex(xz, 1.0).r + 0.28 * tex(xz + vec2(9.0, 23.0), 2.0).r;
 #elif LUCEAT_FORM == 4
-    float broad = noise2(vec2(xz.x / 120.0, xz.y / 48.0), vec2(6.0, 15.0));
-    float mid = noise2(vec2(xz.x / 60.0, xz.y / 24.0) + 4.0, vec2(12.0, 30.0));
-    float fibre = noise2(vec2(xz.x / 72.0, xz.y / 12.0) + 9.0, vec2(10.0, 60.0));
+    float broad = tex(vec2(xz.x, xz.y * 3.0), 1.0).r;
+    float mid = tex(vec2(xz.x * 2.0, xz.y * 6.0) + 4.0, 1.0).r;
+    float fibre = tex(vec2(xz.x * 3.0, xz.y * 20.0) + 9.0, 1.0).a;
     return 0.5 * broad + 0.28 * mid + 0.22 * fibre;
 #else
-    vec2 warp = 14.0 * vec2(noise2(xz / 90.0, 8.0) - 0.5, noise2(xz / 90.0 + 11.0, 8.0) - 0.5);
-    vec2 q = xz + warp;
-    return 0.58 * noise2(q / 120.0, 6.0) + 0.3 * noise2(q / 48.0 + 17.0, 15.0) + 0.12 * noise2(q / 18.0 + 3.0, 40.0);
+    vec4 a = tex(xz, 1.0);
+    vec2 q = xz + 16.0 * (a.rg - 0.5);
+    return 0.55 * a.r + 0.3 * tex(q + 17.0, 2.0).r + 0.15 * tex(q + 3.0, 4.0).r;
 #endif
 }
 
@@ -148,19 +108,26 @@ Column column(vec2 xz) {
     Column k;
     k.cover = coverage(xz);
     k.amount = smoothstep(cutoff(), cutoff() + EDGE, k.cover);
-    float character = noise2(xz / 240.0 + 7.0, 3.0);
-    float drift = noise2(xz / 360.0 + 21.0, 2.0);
-    float grow = mix(mix(0.35, 1.0, smoothstep(0.2, 0.8, character)), 1.0, LUCEAT_FLAT);
-    k.base = DEPTH * (0.1 + (drift - 0.5) * 0.3 * (1.0 - 0.7 * LUCEAT_FLAT));
+    vec2 slow = tex(xz, 1.0).gb;
+    float grow = mix(mix(0.35, 1.0, smoothstep(0.2, 0.8, slow.x)), 1.0, LUCEAT_FLAT);
+    k.base = DEPTH * (0.1 + (slow.y - 0.5) * 0.3 * (1.0 - 0.7 * LUCEAT_FLAT));
     k.top = k.base + DEPTH * grow * (0.25 + 0.75 * pow(k.amount, 0.75));
     return k;
 }
 
-float density(vec2 xz, float height, Column k, bool detail) {
+float lite(vec2 xz, float height, Column k) {
+    float cover = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 5.0), 2.0).r;
+    float amount = smoothstep(cutoff(), cutoff() + EDGE, cover);
+    float h = (height - k.base) / max(k.top - k.base, 1.0);
+    return amount * smoothstep(-0.1, 0.15, h) * (1.0 - smoothstep(0.7, 1.4, h));
+}
+
+float density(vec2 xz, float height, Column k, int lod, float soft) {
     float amount = k.amount;
 #if LUCEAT_FORM == 3
     float relative = (height - k.base) / max(k.top - k.base, 1.0);
-    amount = smoothstep(cutoff() - 0.24 * smoothstep(0.62, 0.9, relative), cutoff() - 0.24 * smoothstep(0.62, 0.9, relative) + EDGE, k.cover);
+    float lowered = cutoff() - 0.24 * smoothstep(0.62, 0.9, relative);
+    amount = smoothstep(lowered, lowered + EDGE, k.cover);
 #endif
     if (amount <= 0.0 || height < k.base || height > k.top) {
         return 0.0;
@@ -174,34 +141,19 @@ float density(vec2 xz, float height, Column k, bool detail) {
     if (d <= 0.0) {
         return 0.0;
     }
-    vec3 q = vec3(xz.x, height * 1.35, xz.y);
-    float billow = 0.6 * noise3(q / 30.0, 24.0) + 0.4 * noise3(q / 16.0 + 3.0, 45.0);
-    d -= (1.0 - billow) * LUCEAT_ERODE * (0.45 + 0.55 * h) * (1.0 - LUCEAT_FLAT * 0.5);
-    if (detail && LUCEAT_DETAIL == 1) {
-        float fine = noise3(q / 9.0 + 7.0, 80.0);
-        d -= (1.0 - fine) * 0.3 * LUCEAT_ERODE;
+    vec2 s = xz + vec2(height * 0.8, height * 0.5);
+    float billow = 0.6 * tex(s, 2.0).g;
+    if (lod < 2) {
+        billow += 0.4 * tex(s + vec2(53.0, 17.0), 2.0).b;
+    } else {
+        billow += 0.4 * 0.5;
     }
-    return clamp(d * 1.9, 0.0, 1.0);
-}
-
-float wake(inout vec3 p, float time) {
-    float speed = CloudMotion.w;
-    float amount = smoothstep(12.0, 40.0, speed);
-    if (amount <= 0.0) {
-        return 0.0;
+    d -= (1.0 - billow) * LUCEAT_ERODE * (0.45 + 0.55 * h) * (1.0 - LUCEAT_FLAT * 0.5) * soft;
+    if (lod == 0 && LUCEAT_DETAIL == 1) {
+        float fine = tex(s + vec2(7.0, 29.0), 1.0).a;
+        d -= (1.0 - fine) * 0.42 * LUCEAT_ERODE * soft;
     }
-    vec3 axis = CloudMotion.xyz / max(speed, 0.001);
-    float along = dot(p, -axis);
-    float trail = 34.0 + speed * 1.6;
-    float behind = smoothstep(-8.0, 4.0, along) * (1.0 - smoothstep(0.3 * trail, trail, along));
-    vec3 side = p + axis * along;
-    float radius = 6.0 + max(along, 0.0) * 0.14;
-    float core = exp(-dot(side, side) / (radius * radius)) * behind * amount;
-    float away = max(length(side), 0.001);
-    float angle = core * 1.3 * sin(along * 0.07 - time * 2.2);
-    vec3 turn = cross(axis, side / away);
-    p += (side / away) * (core * radius * 0.9) + turn * (sin(angle) * radius * 0.8);
-    return core;
+    return clamp(d * 2.3, 0.0, 1.0);
 }
 
 void main() {
@@ -218,11 +170,12 @@ void main() {
     if (tMax <= 0.0) {
         discard;
     }
-    float reach = max(max(FogCloudsEnd, 64.0), abs(base) * 5.0) * (1.0 + 1.5 * LUCEAT_FLAT);
-    tMax = min(tMax, min(tMin + 440.0, reach));
-    if (tMax <= tMin) {
+    tMax = min(tMax, min(tMin + RANGE, RANGE));
+    if (tMax <= tMin || tMin > 3300.0) {
         discard;
     }
+
+    float pixel = 2.0 / (ProjMat[1][1] * ScreenSize.y);
 
     vec3 sun = CloudSun.xyz;
     float sunLength = length(sun);
@@ -236,35 +189,43 @@ void main() {
     float silver = 0.92 + 1.0 * pow(mu, 6.0);
 
     vec3 lit = cloudTint.rgb * 1.08 * mix(vec3(1.0), vec3(1.3, 0.8, 0.5), warm * 0.85) * silver;
-    vec3 shade = mix(cloudTint.rgb, FogColor.rgb, 0.25) * 0.82 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
+    vec3 shade = mix(cloudTint.rgb, FogColor.rgb, 0.25) * 0.8 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
 
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     float span = tMax - tMin;
+    float budget = float(LUCEAT_STEPS) * clamp(SLAB / 70.0, 1.0, 1.6) * mix(1.0, 0.5, smoothstep(300.0, 2400.0, tMin));
+    int steps = int(clamp(span / 9.0, 4.0, budget));
     float transmittance = 1.0;
     vec3 accum = vec3(0.0);
     float first = -1.0;
-    float time = CloudMisc.x;
-    for (int i = 0; i < STEPS; i++) {
-        float u = (float(i) + jitter) / float(STEPS);
-        float t = tMin + span * pow(u, 1.6);
-        float stride = span * 1.6 * pow(u, 0.6) / float(STEPS) + 0.25;
+    for (int i = 0; i < steps; i++) {
+        float u = (float(i) + jitter) / float(steps);
+        float t = tMin + span * pow(u, 1.7);
+        float stride = min(span * 1.7 * pow(u, 0.7) / float(steps), 18.0 + t * 0.02) + 0.25;
+        float measure = max(t * pixel, stride * 0.6);
+        int lod = measure < 2.5 ? 0 : (measure < 9.0 ? 1 : 2);
+        float soft = (1.0 - smoothstep(5.0, 22.0, measure)) * SOFTEN;
         vec3 p = dir * t;
-        vec3 moved = p;
-        float cut = wake(moved, time);
-        vec2 xz = camera + moved.xz;
-        float height = moved.y - base;
+        vec2 xz = camera + p.xz;
+        float height = p.y - base;
         Column k = column(xz);
-        float d = density(xz, height, k, true) * (1.0 - 0.6 * cut);
+        float d = density(xz, height, k, lod, soft);
         if (d > 0.01) {
             float od = 0.0;
+            int taps = lod == 2 ? 1 : LUCEAT_TAPS;
             for (int j = 1; j <= LUCEAT_TAPS; j++) {
+                if (j > taps) {
+                    break;
+                }
                 float reachJ = 5.0 * float(j) * float(j);
-                vec3 q = moved + light * reachJ;
+                vec3 q = p + light * reachJ;
                 vec2 qxz = camera + q.xz;
-                od += density(qxz, q.y - base, column(qxz), false) * reachJ;
+                od += lite(qxz, q.y - base, k) * reachJ * 1.6;
             }
             float shadow = 0.15 + 0.85 * exp(-od * SIGMA * 0.8);
-            vec3 colour = mix(shade, lit, shadow) * (0.92 + 0.16 * k.cover);
+            float h = clamp((height - k.base) / max(k.top - k.base, 1.0), 0.0, 1.0);
+            float under = mix(0.78, 1.0, smoothstep(0.0, 0.55, h));
+            vec3 colour = mix(shade, lit, shadow) * under * (0.92 + 0.16 * k.cover);
             float absorbed = 1.0 - exp(-d * SIGMA * stride);
             accum += transmittance * absorbed * colour;
             transmittance *= 1.0 - absorbed;
@@ -277,13 +238,14 @@ void main() {
         }
     }
 
-    float fade = 1.0 - smoothstep(0.45 * reach, reach, max(tMin, first));
-    float alpha = (1.0 - transmittance) * clamp(cloudTint.a * 1.25, 0.0, 1.0) * LUCEAT_ALPHA * fade;
+    float alpha = (1.0 - transmittance) * clamp(cloudTint.a * 1.25, 0.0, 1.0) * LUCEAT_ALPHA;
     if (alpha <= 0.002 || first < 0.0) {
         discard;
     }
     vec3 colour = accum / max(1.0 - transmittance, 0.0001);
-    colour = mix(colour, FogColor.rgb, 0.45 * smoothstep(0.2 * reach, reach, first));
+    float haze = 1.0 - exp(-first / HAZE);
+    colour = mix(colour, FogColor.rgb, 0.9 * haze);
+    alpha *= 1.0 - smoothstep(0.3, 0.8, haze);
     fragColor = vec4(colour * LUCEAT_DARK, min(alpha, 1.0));
 
     vec4 clip = ProjMat * ModelViewMat * vec4(dir * first, 1.0);

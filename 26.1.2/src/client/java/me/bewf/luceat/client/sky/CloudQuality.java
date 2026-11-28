@@ -1,9 +1,9 @@
 package me.bewf.luceat.client.sky;
 
 public enum CloudQuality {
-	LOW(12, 2, 0),
-	MEDIUM(20, 3, 1),
-	HIGH(32, 3, 1);
+	LOW(6, 1, 0),
+	MEDIUM(10, 2, 1),
+	HIGH(18, 3, 1);
 
 	private final int steps;
 	private final int taps;

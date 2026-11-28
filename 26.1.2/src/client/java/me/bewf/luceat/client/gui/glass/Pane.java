@@ -355,6 +355,61 @@ public final class Pane implements Surface {
 	}
 
 	@Override
+	public void photo(int[] argb, int width, int height, int lx0, int ly0, int lx1, int ly1, int radius, float lit) {
+		int dx0 = (lx0 - ox) * scale;
+		int dy0 = (ly0 - oy) * scale;
+		int dx1 = (lx1 - ox) * scale;
+		int dy1 = (ly1 - oy) * scale;
+		int rw = dx1 - dx0;
+		int rh = dy1 - dy0;
+		if (rw <= 0 || rh <= 0 || width <= 0 || height <= 0) {
+			return;
+		}
+		int ax0 = Math.max(dx0, Math.max(0, clipX0));
+		int ay0 = Math.max(dy0, Math.max(0, clipY0));
+		int ax1 = Math.min(dx1, Math.min(pw, clipX1));
+		int ay1 = Math.min(dy1, Math.min(ph, clipY1));
+		if (ax1 <= ax0 || ay1 <= ay0) {
+			return;
+		}
+		minRow = Math.min(minRow, ay0);
+		maxRow = Math.max(maxRow, ay1 - 1);
+		float shade = 1.0F - 0.28F * (1.0F - lit);
+		int r = radius * scale;
+		for (int y = ay0; y < ay1; y++) {
+			float fy = Math.min(height - 1.001F, Math.max(0.0F, (y - dy0 + 0.5F) * height / rh - 0.5F));
+			int iy = (int) fy;
+			float ty = fy - iy;
+			int rowEdge = Math.min(y - dy0, dy1 - 1 - y);
+			for (int x = ax0; x < ax1; x++) {
+				int colEdge = Math.min(x - dx0, dx1 - 1 - x);
+				if (colEdge < r && rowEdge < r) {
+					float cx = r - colEdge - 0.5F;
+					float cy = r - rowEdge - 0.5F;
+					if (cx * cx + cy * cy > r * r) {
+						continue;
+					}
+				}
+				float fx = Math.min(width - 1.001F, Math.max(0.0F, (x - dx0 + 0.5F) * width / rw - 0.5F));
+				int ix = (int) fx;
+				float tx = fx - ix;
+				int c00 = argb[iy * width + ix];
+				int c10 = argb[iy * width + ix + 1];
+				int c01 = argb[(iy + 1) * width + ix];
+				int c11 = argb[(iy + 1) * width + ix + 1];
+				int out = 0xFF000000;
+				for (int shift = 16; shift >= 0; shift -= 8) {
+					float top = ((c00 >> shift) & 255) * (1.0F - tx) + ((c10 >> shift) & 255) * tx;
+					float bottom = ((c01 >> shift) & 255) * (1.0F - tx) + ((c11 >> shift) & 255) * tx;
+					int channel = Math.round((top * (1.0F - ty) + bottom * ty) * shade);
+					out |= Math.min(255, channel) << shift;
+				}
+				pixels[y * pw + x] = out;
+			}
+		}
+	}
+
+	@Override
 	public void fillPx(int x0, int y0, int x1, int y1, int argb) {
 		int a = argb >>> 24;
 		if (a == 0) {

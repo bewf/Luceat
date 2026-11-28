@@ -139,12 +139,12 @@ public final class LuceatSettings {
 			Cost.NONE, true, 0.3F, 1.0F, 0.05F, "", () -> c.cutoutOpacity, value -> c.cutoutOpacity = value));
 
 		all.add(new ToggleSetting(SKY, "Clouds",
-			"Draws soft, rounded clouds with real thickness, lit from above so the undersides are darker. Each pixel is traced through the cloud layer, so this costs some GPU time. Off uses Minecraft's clouds. Fast clouds are not changed.",
+			"Draws clouds with real thickness at their own heights. They are lit by the sun, shade themselves and fade into the haze with distance. Each pixel is traced through the cloud layer, so this costs some GPU time. Off uses Minecraft's clouds. Fast clouds are not changed.",
 			Cost.MEDIUM, false, () -> c.luceatClouds, value -> c.luceatClouds = value));
 		all.add(new ChoiceSetting<>(SKY, "Cloud quality",
-			"Sets how finely the cloud layer is traced. Lower is faster and a little softer.",
+			"Sets how many samples trace each pixel of cloud. Lower is faster and grainier.",
 			Cost.MEDIUM, false, me.bewf.luceat.client.sky.CloudQuality.values(), new String[]{"Low", "Medium", "High"}, () -> c.cloudQuality, value -> c.cloudQuality = value)
-			.withNotes("Fewest steps and no fine detail. Best for integrated graphics.", "A good balance of speed and detail.", "The most steps for the smoothest, most detailed clouds.")
+			.withNotes("Fewest samples and no fine detail, so it looks grainy. Best for integrated graphics.", "A balance of speed and detail.", "The most samples for the cleanest, most detailed clouds.")
 			.visibleWhen(() -> c.luceatClouds));
 		all.add(new CardSetting<>(SKY, "Cloud mode",
 			"Sets what decides which kind of cloud is drawn.",

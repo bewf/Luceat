@@ -35,6 +35,11 @@ final class CardArt {
 	}
 
 	private static void cloud(Surface s, CloudType type, int x0, int y0, int x1, int y1, float lit) {
+		CardPhotos.Photo photo = CardPhotos.of(type);
+		if (photo != null) {
+			s.photo(photo.argb(), photo.width(), photo.height(), x0, y0, x1, y1, 5, lit);
+			return;
+		}
 		int w = x1 - x0;
 		int h = y1 - y0;
 		int white = dim(0xFFFFFFFF, lit);

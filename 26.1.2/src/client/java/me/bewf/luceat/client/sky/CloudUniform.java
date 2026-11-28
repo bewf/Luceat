@@ -14,7 +14,6 @@ import me.bewf.luceat.client.light.SunLight;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
 public final class CloudUniform {
@@ -24,11 +23,19 @@ public final class CloudUniform {
 	private static final int SIZE = 48;
 	private static final ByteBuffer SCRATCH = BufferUtils.createByteBuffer(SIZE);
 	private static int handle;
-	private static double velocityX;
-	private static double velocityY;
-	private static double velocityZ;
+	private static double cameraX;
+	private static double cameraZ;
+	private static long gameTime;
+	private static float partial;
 
 	private CloudUniform() {
+	}
+
+	public static void frame(Vec3 camera, long time, float partialTick) {
+		cameraX = camera.x;
+		cameraZ = camera.z;
+		gameTime = time;
+		partial = partialTick;
 	}
 
 	public static void update() {
@@ -36,17 +43,14 @@ public final class CloudUniform {
 		ClientLevel level = minecraft.level;
 		LuceatConfig config = LuceatConfig.get();
 		float[] sun = SunLight.values(level, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), config);
-		LocalPlayer player = minecraft.player;
-		Vec3 motion = player == null ? Vec3.ZERO : player.getDeltaMovement().scale(20.0);
-		velocityX += (motion.x - velocityX) * 0.2;
-		velocityY += (motion.y - velocityY) * 0.2;
-		velocityZ += (motion.z - velocityZ) * 0.2;
-		float speed = (float) Math.sqrt(velocityX * velocityX + velocityY * velocityY + velocityZ * velocityZ);
+		double scroll = (gameTime % 24000L + partial) * 0.03;
+		double x = ((cameraX + scroll) % 720.0 + 720.0) % 720.0;
+		double z = ((cameraZ + 3.96) % 720.0 + 720.0) % 720.0;
 
 		SCRATCH.clear();
 		SCRATCH.putFloat(sun[0]).putFloat(sun[1]).putFloat(sun[2]).putFloat(sun[3]);
-		SCRATCH.putFloat((float) velocityX).putFloat((float) velocityY).putFloat((float) velocityZ).putFloat(speed);
-		SCRATCH.putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0)).putFloat(0.0F).putFloat(0.0F).putFloat(0.0F);
+		SCRATCH.putFloat((float) x).putFloat(0.0F).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
+		SCRATCH.putFloat(0.0F).putFloat(0.0F).putFloat(0.0F).putFloat(0.0F);
 		SCRATCH.flip();
 
 		if (handle == 0) {
