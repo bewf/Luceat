@@ -27,12 +27,15 @@ public final class PerfTest {
 	private static final int SETTLE_FRAMES = 3;
 	private static final int STEPS = 3;
 
-	public record Result(float millis, float percent) {
+	public record Result(float millis, float percent, boolean faster) {
 		public Cost cost() {
 			return Cost.fromShare(percent);
 		}
 
 		public String text() {
+			if (faster) {
+				return String.format(Locale.ROOT, "%.2f ms faster, %.1f%% of a frame", millis, percent);
+			}
 			return String.format(Locale.ROOT, "%.2f ms, %.1f%% of a frame, %s", millis, percent, cost().label().toLowerCase(Locale.ROOT));
 		}
 	}
@@ -155,7 +158,8 @@ public final class PerfTest {
 
 	private boolean settled() {
 		int filled = ShadowVolume.cellsFilled();
-		boolean quiet = filled == lastFilled && !ShadowCache.busy();
+		boolean baking = target != null && target.id().toLowerCase(Locale.ROOT).contains("baked") && me.bewf.luceat.client.config.LuceatConfig.get().bakedLights;
+		boolean quiet = filled == lastFilled && !ShadowCache.busy() && (!baking || me.bewf.luceat.client.light.LightVolume.ready());
 		lastFilled = filled;
 		settleFrames = quiet ? settleFrames + 1 : 0;
 		return settleFrames >= SETTLE_FRAMES;
@@ -296,7 +300,7 @@ public final class PerfTest {
 		float percent = (float) Math.min(100.0, difference / Math.max(base, 0.001) * 100.0);
 		target.restore(snapshot);
 		applied(target);
-		results.put(target, new Result((float) difference, percent));
+		results.put(target, new Result((float) difference, percent, high < low - Math.max(0.1, low * 0.02)));
 		note = "";
 		phase = Phase.IDLE;
 		TestLoad.set(false);

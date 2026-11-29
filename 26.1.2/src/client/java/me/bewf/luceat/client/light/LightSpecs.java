@@ -11,6 +11,7 @@ import me.bewf.luceat.client.light.block.BlockRules;
 import me.bewf.luceat.client.light.item.ItemLightRule;
 import me.bewf.luceat.client.light.item.ItemLightRules;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -78,9 +79,22 @@ public final class LightSpecs {
 		if (custom != null && Math.abs(custom.radius - 1.0F) > 0.001F) {
 			level = Math.max(1, Math.min(24, Math.round(level * custom.radius)));
 		}
-		float[] colour = custom != null && custom.colour >= 0 ? custom.rgb() : best != null && best.colour() != null ? best.colour() : colourOf(stack, config.textureColours);
+		float[] colour = custom != null && custom.colour >= 0 ? custom.rgb() : best != null && best.colour() != null ? best.colour() : null;
+		if (colour == null && stack.getItem() instanceof BlockItem placeable) {
+			colour = BlockRules.colour(placeable.getBlock().defaultBlockState());
+			if (colour == null) {
+				colour = FlameColours.of(placeable.getBlock().defaultBlockState(), config.textureColours);
+			}
+			if (colour == null && config.textureColours) {
+				colour = ColourEstimator.estimateBlock(placeable.getBlock().defaultBlockState());
+			}
+		}
+		if (colour == null) {
+			colour = colourOf(stack, config.textureColours);
+		}
 		boolean hidden = BlockRules.noShadow(stack.getItem() instanceof BlockItem blockItem ? blockItem.getBlock() : null, custom);
-		return new LightSpec(level, colour[0], colour[1], colour[2], hidden);
+		boolean flame = LightSource.flameId(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+		return new LightSpec(level, colour[0], colour[1], colour[2], hidden, flame);
 	}
 
 	public static LightSpec glowFrame(ItemStack stack) {

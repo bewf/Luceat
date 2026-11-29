@@ -2,6 +2,7 @@ package me.bewf.luceat.client.shader;
 
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.light.EmissionShape;
+import me.bewf.luceat.client.light.EmissionAtlas;
 import me.bewf.luceat.client.light.EmitterMap;
 import me.bewf.luceat.client.light.LightBuffer;
 import me.bewf.luceat.client.light.LightGrid;
@@ -158,9 +159,11 @@ public final class TerrainShaderPatch {
 			uniform sampler3D @BAKEDIR@;
 			uniform sampler3D @BAKEEMIT@;
 			uniform sampler3D @EMITMAP@;
+			uniform sampler2D @EMITTEX@;
 #endif
 
 			vec3 luceatSpec;
+			vec3 luceatBumped;
 			float luceatShade = 0.0;
 			uniform sampler2D @PATTERNS@;
 			uniform sampler2D @SHAPES@;
@@ -661,13 +664,21 @@ public final class TerrainShaderPatch {
 			}
 
 #ifdef LUCEAT_BAKE
-			float luceatSlot(uint slot, uint seed) {
+			uint luceatHash(uint slot, uint seed) {
 			    uint x = slot * 0x9E3779B1u ^ seed * 0x85EBCA6Bu;
 			    x ^= x >> 16;
 			    x *= 0x7FEB352Du;
 			    x ^= x >> 15;
 			    x *= 0x846CA68Bu;
 			    x ^= x >> 16;
+			    return x;
+			}
+
+			float luceatSlot(uint slot, uint seed) {
+			    uint x = luceatHash(slot, seed);
+			    if ((x & 0x300u) == 0u) {
+			        x = luceatHash(slot - 1u, seed);
+			    }
 			    float n = float(x) / 4294967295.0 * 2.0 - 1.0;
 			    return sign(n) * pow(abs(n), 1.5);
 			}
@@ -675,14 +686,14 @@ public final class TerrainShaderPatch {
 			float luceatLayer(float t, float rate, uint seed) {
 			    float x = t * rate;
 			    float slot = floor(x);
-			    float ramp = clamp((x - slot) / 0.3, 0.0, 1.0);
+			    float ramp = clamp((x - slot) / 0.5, 0.0, 1.0);
 			    ramp = ramp * ramp * (3.0 - 2.0 * ramp);
 			    uint index = uint(slot);
 			    return mix(luceatSlot(index, seed), luceatSlot(index + 1u, seed), ramp);
 			}
 
 			float luceatFlame(float t, uint seed) {
-			    return 0.6 * luceatLayer(t, 3.3, seed) + 0.4 * luceatLayer(t, 7.9, seed * 31u + 7u);
+			    return 0.7 * luceatLayer(t, 1.9, seed) + 0.3 * luceatLayer(t, 4.1, seed * 31u + 7u);
 			}
 
 			float luceatFlameAt(vec3 at, vec3 span) {
@@ -749,7 +760,78 @@ public final class TerrainShaderPatch {
 			}
 #endif
 
-			vec3 luceatEmit(vec3 lit, vec3 albedo, vec3 pos, vec3 normal) {
+			vec3 luceatRelief(vec2 uv, vec3 pos, vec3 normal) {
+#ifdef LUCEAT_BAKE
+			    vec3 dp1 = dFdx(pos);
+			    vec3 dp2 = dFdy(pos);
+			    vec2 duv1 = dFdx(uv);
+			    vec2 duv2 = dFdy(uv);
+			    vec4 data = textureLod(@EMITTEX@, uv, 0.0);
+			    float amount = smoothstep(0.0, 0.1, u_LuceatMore.y) * (0.6 + 0.4 * u_LuceatMore.y) * (1.0 - smoothstep(20.0, 40.0, length(pos))) * step(0.99, data.a);
+			    vec2 slope = (data.gb - 0.502) * 2.0;
+			    vec3 dp2perp = cross(dp2, normal);
+			    vec3 dp1perp = cross(normal, dp1);
+			    vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
+			    vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+			    float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1.0e-12));
+			    vec3 tilt = (tangent * slope.x + bitangent * slope.y) * scale;
+			    float tiltLength = length(tilt);
+			    tilt *= min(1.0, 0.9 / max(tiltLength, 1.0e-4));
+			    return normalize(normal - tilt * (amount * 1.6));
+#else
+			    return normal;
+#endif
+			}
+
+			vec4 luceatPortal(sampler2D tex, vec2 uv, vec3 pos, vec3 normal, vec4 surface) {
+#ifdef LUCEAT_BAKE
+			    vec3 dp1 = dFdx(pos);
+			    vec3 dp2 = dFdy(pos);
+			    vec2 duv1 = dFdx(uv);
+			    vec2 duv2 = dFdy(uv);
+			    vec4 data = textureLod(@EMITTEX@, uv, 0.0);
+			    float code = data.a * 255.0 - 128.0;
+			    if (code < 3.5 || code > 8.5 || u_LuceatView.y <= 0.0) {
+			        return surface;
+			    }
+			    float size = exp2(floor(code + 0.5));
+			    vec2 atlas = vec2(textureSize(tex, 0));
+			    vec2 local = floor(data.gb * 255.0 + 0.5);
+			    vec2 across = (local + fract(uv * atlas)) / size;
+			    vec2 origin = uv - across * size / atlas;
+			    vec3 dp2perp = cross(dp2, normal);
+			    vec3 dp1perp = cross(normal, dp1);
+			    vec3 eu = normalize(dp2perp * duv1.x + dp1perp * duv2.x + 1.0e-9);
+			    vec3 ev = normalize(dp2perp * duv1.y + dp1perp * duv2.y + 1.0e-9);
+			    vec3 view = normalize(-pos);
+			    vec2 slide = clamp(vec2(dot(view, eu), dot(view, ev)) / max(abs(dot(view, normal)), 0.12), vec2(-2.0), vec2(2.0));
+			    vec3 total = vec3(0.0);
+			    float weights = 0.0;
+			    float seen = 0.0;
+			    for (int i = 0; i < 10; i++) {
+			        float depth = (float(i) + 0.5) * 0.3;
+			        float angle = float(i) * 1.1;
+			        vec2 from = across - 0.5 - slide * depth;
+			        vec2 turned = vec2(cos(angle) * from.x - sin(angle) * from.y, sin(angle) * from.x + cos(angle) * from.y) + 0.5;
+			        vec2 mirrored = 1.0 - abs(1.0 - 2.0 * fract(turned * 0.5));
+			        vec4 layer = textureLod(tex, origin + clamp(mirrored, 0.001, 0.999) * size / atlas, 0.0);
+			        float fall = exp(-depth * 0.8);
+			        total += layer.rgb * (layer.a * fall);
+			        seen += layer.a * fall;
+			        weights += fall;
+			    }
+			    vec3 deep = vec3(0.03, 0.0, 0.09) + (total / weights) * 1.7;
+			    float strength = clamp(u_LuceatView.y, 0.0, 1.0);
+			    vec4 result = surface;
+			    result.rgb = mix(surface.rgb, deep, 0.85 * strength);
+			    result.a = mix(surface.a, clamp(max(surface.a, 0.75), 0.0, 0.92), strength);
+			    return result;
+#else
+			    return surface;
+#endif
+			}
+
+			vec3 luceatEmit(vec3 lit, vec3 albedo, vec3 pos, vec3 normal, vec2 uv) {
 #ifdef LUCEAT_BAKE
 			    float glow = u_LuceatBakeParams.y;
 			    if (glow <= 0.0) {
@@ -760,12 +842,12 @@ public final class TerrainShaderPatch {
 			    if (emitter <= 0.0) {
 			        return lit;
 			    }
-			    float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
-			    float bright = smoothstep(0.42, 0.8, lum);
+			    float mask = texture(@EMITTEX@, uv).r;
 			    float body = emitter * glow;
-			    float k = bright * body;
-			    float lift = k + 0.3 * (1.0 - bright) * body;
-			    return mix(lit * (1.0 + 0.7 * lift), vec3(1.0, 0.96, 0.88), clamp(0.4 * k, 0.0, 0.8));
+			    float k = mask * body;
+			    float lift = k + 0.3 * (1.0 - mask) * body;
+			    vec3 own = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.2);
+			    return mix(lit * (1.0 + 0.7 * lift), min(own, vec3(1.0)), clamp(0.4 * k, 0.0, 0.8));
 #else
 			    return lit;
 #endif
@@ -825,7 +907,11 @@ public final class TerrainShaderPatch {
 			    float aim = max(dot(r, u_LuceatSun.xyz), 0.0);
 			    float glint = pow(aim, 220.0) * 1.8 + pow(aim, 38.0) * 0.2;
 			    float sunPower = u_LuceatSun.w * (1.0 - luceatShade) * u_LuceatView.x;
-			    vec3 shine = sky * fresnel + vec3(1.0, 0.93, 0.8) * (glint * sunPower);
+			    vec3 moonDir = -u_LuceatSun.xyz;
+			    float moonUp = smoothstep(0.02, 0.3, moonDir.y) * (1.0 - smoothstep(-0.1, 0.15, u_LuceatSun.y));
+			    float moonAim = max(dot(r, moonDir), 0.0);
+			    float moonGlint = (pow(moonAim, 280.0) * 1.3 + pow(moonAim, 36.0) * 0.1) * moonUp;
+			    vec3 shine = sky * fresnel + vec3(1.0, 0.93, 0.8) * (glint * sunPower) + vec3(0.62, 0.74, 1.0) * moonGlint;
 			    float style = u_LuceatBakeParams.w;
 			    return vec4(shine * (skyLevel * style), fresnel * 0.85 * style);
 			}
@@ -851,19 +937,19 @@ public final class TerrainShaderPatch {
 			        }
 			        rough = 1.3;
 			        tight = 120.0;
-			        gain = 2.2;
+			        gain = 1.0;
 			    } else if (abs(band - @SNOW@) < 0.012) {
 			        if (normal.y < 0.7) {
 			            return vec3(0.0);
 			        }
 			        rough = 1.1;
 			        tight = 90.0;
-			        gain = 1.8;
+			        gain = 0.8;
 			        tint = vec3(0.9, 0.96, 1.0);
 			    } else {
 			        rough = mix(0.5, 0.04, band);
 			        tight = mix(20.0, 260.0, band);
-			        gain = mix(0.5, 1.5, band);
+			        gain = mix(0.25, 0.7, band);
 			    }
 			    vec3 cell = floor((vec3(u_LuceatCamBlock.xyz & 1023) + pos + u_LuceatCamFrac.xyz) * 16.0);
 			    vec3 jitter = vec3(luceatHash(cell), luceatHash(cell + 7.1), luceatHash(cell + 13.7)) - 0.5;
@@ -1030,7 +1116,7 @@ public final class TerrainShaderPatch {
 			                placedCover += basis;
 			            }
 			            if (level > 0.0 && facing > 0.0) {
-			                float lambert = mix(1.0, 0.4 + 0.6 * clamp(ndotl, 0.0, 1.0), u_LuceatOptions.y);
+			                float lambert = mix(1.0, 0.4 + 0.6 * clamp(dot(luceatBumped, dirToLight), 0.0, 1.0), u_LuceatOptions.y);
 			                float power = curved * lambert * facing * strength * luceatAim(shape, -toLight);
 			                vec3 visible = vec3(1.0);
 #ifdef LUCEAT_RAYS
@@ -1043,7 +1129,7 @@ public final class TerrainShaderPatch {
 			                liveSquares += direct * direct;
 #ifdef LUCEAT_RAYS
 			                if (gloss > 0.01 && ndotl > 0.0) {
-			                    float spec = pow(max(dot(normal, normalize(dirToLight + viewDir)), 0.0), 16.0) * 0.8 * gloss * curved * strength * u_LuceatView.x;
+			                    float spec = pow(max(dot(luceatBumped, normalize(dirToLight + viewDir)), 0.0), mix(28.0, 110.0, gloss)) * 0.4 * gloss * curved * strength * u_LuceatView.x;
 			                    shiny += tint * (spec * u_LuceatState.z) * visible;
 			                }
 #endif
@@ -1082,7 +1168,7 @@ public final class TerrainShaderPatch {
 			        total += field * (u_LuceatState.z * u_LuceatExtra.w * edge * (1.0 - smoothstep(0.0, 0.6, direct)));
 			    }
 #endif
-			    luceatSpec = min(shiny, vec3(1.0)) * fade;
+			    luceatSpec = shiny / (1.0 + 3.0 * shiny) * fade;
 			    return luceatFinish(total, placedCover, blockPart, fade);
 			}
 			"""
@@ -1122,6 +1208,7 @@ public final class TerrainShaderPatch {
 			.replace("@BAKEDIR@", LightVolume.DIRECTION_SAMPLER)
 			.replace("@BAKEEMIT@", LightVolume.EMIT_SAMPLER)
 			.replace("@EMITMAP@", EmitterMap.SAMPLER)
+			.replace("@EMITTEX@", EmissionAtlas.SAMPLER)
 			.replace("@BAKE_X@", Integer.toString(LightVolume.SIDE_X))
 			.replace("@BAKE_Y@", Integer.toString(LightVolume.SIDE_Y))
 			.replace("@BAKE_Z@", Integer.toString(LightVolume.SIDE_Z))
@@ -1188,8 +1275,8 @@ public final class TerrainShaderPatch {
 		String defines = (current.rays() ? "\n#define LUCEAT_RAYS 1" : "") + (current.spread() ? "\n#define LUCEAT_SPREAD 1" : "") + (bakeCompiled ? "\n#define LUCEAT_BAKE 1" : "");
 		String lighting = defines + FRAGMENT_LIGHTING;
 		String patched = replaceOnce(source, "flat in uint v_Material;", "flat in uint v_Material;\n" + lighting);
-		patched = replaceOnce(patched, "color *= v_Color;", "vec3 luceatAlbedo = color.rgb;\n    vec3 luceatFaceNormal = luceatNormal(v_LuceatPos);\n    float luceatWater = luceatWaterMask(color.a, v_LuceatPos, luceatFaceNormal, v_Color);\n    if (luceatWater > 0.0) {\n        color = luceatWaterBase(color, v_LuceatPos);\n        luceatAlbedo = color.rgb;\n    }\n    color *= v_Color;");
-		return replaceOnce(patched, "fragColor = _linearFog(", "vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatSunTerm;\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n\n    fragColor = _linearFog(");
+		patched = replaceOnce(patched, "color *= v_Color;", "vec3 luceatAlbedo = color.rgb;\n    vec3 luceatFaceNormal = luceatNormal(v_LuceatPos);\n    float luceatWater = luceatWaterMask(color.a, v_LuceatPos, luceatFaceNormal, v_Color);\n    vec3 luceatTilted = luceatRelief(v_TexCoord, v_LuceatPos, luceatFaceNormal);\n    luceatBumped = luceatWater > 0.0 ? luceatFaceNormal : luceatTilted;\n    if (luceatWater > 0.0) {\n        color = luceatWaterBase(color, v_LuceatPos);\n        luceatAlbedo = color.rgb;\n    }\n    color = luceatPortal(u_BlockTex, v_TexCoord, v_LuceatPos, luceatFaceNormal, color);\n    luceatAlbedo = luceatWater > 0.0 ? luceatAlbedo : color.rgb;\n    color *= v_Color;");
+		return replaceOnce(patched, "fragColor = _linearFog(", "vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    float luceatSunRelief = clamp((max(dot(luceatBumped, u_LuceatSun.xyz), 0.0) + 0.15) / (max(dot(luceatFaceNormal, u_LuceatSun.xyz), 0.0) + 0.15), 0.5, 1.5);\n    color.rgb += luceatAlbedo * luceatSunTerm * luceatSunRelief;\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal, v_TexCoord);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n\n    fragColor = _linearFog(");
 	}
 
 	private static String replaceOnce(String source, String anchor, String replacement) {

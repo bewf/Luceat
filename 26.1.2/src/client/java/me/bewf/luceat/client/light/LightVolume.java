@@ -5,8 +5,10 @@ import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
@@ -91,6 +93,9 @@ public final class LightVolume {
 	private static Result pending;
 	private static int uploaded;
 	private static int frame;
+	private static final double LIVE_RANGE = 16.0;
+	private static final double LIVE_MARGIN = 4.0;
+	private static Set<Long> nearLive = Set.of();
 	private static long lastQueued;
 	private static int bakedCount;
 
@@ -100,7 +105,7 @@ public final class LightVolume {
 	public static boolean capable() {
 		if (capable == null) {
 			try {
-				capable = GL11.glGetInteger(GL20.GL_MAX_TEXTURE_IMAGE_UNITS) > EmitterMap.UNIT;
+				capable = GL11.glGetInteger(GL20.GL_MAX_TEXTURE_IMAGE_UNITS) > EmissionAtlas.UNIT;
 			} catch (Throwable error) {
 				return false;
 			}
@@ -149,6 +154,7 @@ public final class LightVolume {
 		front = -1;
 		uploaded = 0;
 		builtHashes = Map.of();
+		nearLive = Set.of();
 		bakedCount = 0;
 	}
 
@@ -169,7 +175,7 @@ public final class LightVolume {
 		ensureTextures();
 		ensureWorker();
 		frame++;
-		List<Bake> candidates = collect(lights);
+		List<Bake> candidates = collect(lights, camera);
 		Map<Long, Integer> hashes = new HashMap<>(candidates.size() * 2);
 		for (Bake bake : candidates) {
 			hashes.put(bake.id(), hashOf(bake));
@@ -240,9 +246,10 @@ public final class LightVolume {
 		GL13.glActiveTexture(previousUnit);
 	}
 
-	private static List<Bake> collect(List<LightSource> lights) {
+	private static List<Bake> collect(List<LightSource> lights, Vec3 camera) {
 		List<Bake> out = new ArrayList<>();
 		LuceatConfig config = LuceatConfig.get();
+		Set<Long> stillNear = new HashSet<>();
 		boolean skipShadows = !config.shadows || config.placedShadows == me.bewf.luceat.client.config.ShadowQuality.OFF;
 		for (LightSource light : lights) {
 			if (!light.placed()) {
@@ -252,8 +259,17 @@ public final class LightVolume {
 			if (base < 1.0F) {
 				continue;
 			}
+			double dx = light.x() - camera.x;
+			double dy = light.y() - camera.y;
+			double dz = light.z() - camera.z;
+			double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (distance < (nearLive.contains(light.id()) ? LIVE_RANGE + LIVE_MARGIN : LIVE_RANGE)) {
+				stillNear.add(light.id());
+				continue;
+			}
 			out.add(new Bake(light.id(), light.x(), light.y(), light.z(), light.red(), light.green(), light.blue(), base, config.lightFalloff, light.fire(), light.noShadow() || skipShadows, light.shape()));
 		}
+		nearLive = stillNear;
 		return out;
 	}
 

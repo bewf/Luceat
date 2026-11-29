@@ -6,11 +6,18 @@ import java.util.function.Consumer;
 public final class ToggleSetting extends Setting {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
+	private boolean alwaysTestable;
 
 	public ToggleSetting(String section, String label, String help, Cost cost, boolean rebuildsShadows, BooleanSupplier getter, Consumer<Boolean> setter) {
 		super(section, label, help, cost, rebuildsShadows);
 		this.getter = getter;
 		this.setter = setter;
+	}
+
+	/** Lets the speed test run on this toggle even though it has no fixed cost. */
+	public ToggleSetting withTest() {
+		this.alwaysTestable = true;
+		return this;
 	}
 
 	public boolean value() {
@@ -38,7 +45,7 @@ public final class ToggleSetting extends Setting {
 
 	@Override
 	public boolean testable() {
-		return cost() != Cost.NONE;
+		return alwaysTestable || cost() != Cost.NONE;
 	}
 
 	@Override

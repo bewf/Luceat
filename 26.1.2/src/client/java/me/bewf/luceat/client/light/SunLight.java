@@ -6,6 +6,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
 
 public final class SunLight {
+	/** Sideways lean of the sun's path, so shadows do not line up with the block grid at midday. */
+	private static final float LEAN = 0.22F;
+
 	private SunLight() {
 	}
 
@@ -18,14 +21,15 @@ public final class SunLight {
 		day -= Math.floor(day);
 		double eased = 0.5 - Math.cos(day * Math.PI) / 2.0;
 		double angle = (day + (eased - day) / 3.0) * 2.0 * Math.PI;
-		float x = (float) -Math.sin(angle);
-		float y = (float) Math.cos(angle);
-		float height = Math.max(0.0F, Math.min(1.0F, (y - 0.05F) / 0.3F));
+		float length = (float) Math.sqrt(1.0F + LEAN * LEAN);
+		float x = (float) -Math.sin(angle) / length;
+		float y = (float) Math.cos(angle) / length;
+		float height = Math.max(0.0F, Math.min(1.0F, (y * length - 0.05F) / 0.3F));
 		float rain = level.getRainLevel(partialTick);
 		float power = height * height * (3.0F - 2.0F * height) * (1.0F - 0.85F * rain);
 		out[0] = x;
 		out[1] = y;
-		out[2] = 0.0F;
+		out[2] = LEAN / length;
 		out[3] = power;
 		out[4] = config.sunShadows ? config.sunShadowStrength : 0.0F;
 		out[5] = Math.max(16.0F, Math.min(config.shadowDistance, me.bewf.luceat.client.shadow.SunCache.REACH_LIMIT));

@@ -19,6 +19,7 @@ import me.bewf.luceat.client.light.block.BlockRules;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -341,7 +342,7 @@ public final class PlacedLights {
 			pz += openZ / length * 0.62;
 		}
 		float power = Math.min(24.0F, BlockRules.emission(state) * LuceatConfig.get().placedReach);
-		boolean flames = LightSource.warm(colourOf(state)[0], colourOf(state)[2], power);
+		boolean flames = LightSource.warm(colourOf(state)[0], colourOf(state)[2], power) || LightSource.flameId(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
 		if (rule != null) {
 			power = Math.min(24.0F, power * rule.radius);
 			if (rule.flicker >= 0) {

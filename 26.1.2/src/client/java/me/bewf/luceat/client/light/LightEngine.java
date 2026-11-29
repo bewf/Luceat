@@ -105,6 +105,7 @@ public final class LightEngine {
 		SunCache.bind(program);
 		LightVolume.bind(program);
 		EmitterMap.bind(program);
+		EmissionAtlas.bind(program);
 		ShaderVariant bound = TerrainShaderPatch.built();
 		if (bound != null && bound.spread()) {
 			LightSpread.bind(program);
@@ -145,6 +146,7 @@ public final class LightEngine {
 			Stats.record(Stats.PLACED, System.nanoTime() - placedStart);
 		}
 		EmitterMap.update(minecraft.level, found, camera);
+		EmissionAtlas.update();
 		return LightSmoother.apply(found);
 	}
 }

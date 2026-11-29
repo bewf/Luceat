@@ -5,13 +5,13 @@ package me.bewf.luceat.client.light;
  * TerrainShaderPatch (luceatFlame) for baked lights, so both must stay identical.
  */
 public final class Flame {
-	private static final float HOLD_RAMP = 0.3F;
+	private static final float HOLD_RAMP = 0.5F;
 
 	private Flame() {
 	}
 
 	public static float noise(float seconds, int seed) {
-		return 0.6F * layer(seconds, 3.3F, seed) + 0.4F * layer(seconds, 7.9F, seed * 31 + 7);
+		return 0.7F * layer(seconds, 1.9F, seed) + 0.3F * layer(seconds, 4.1F, seed * 31 + 7);
 	}
 
 	public static int seedByte(long key) {
@@ -30,13 +30,21 @@ public final class Flame {
 		return from + (to - from) * ramp;
 	}
 
-	private static float slotValue(int slot, int seed) {
+	private static int hash(int slot, int seed) {
 		int x = slot * 0x9E3779B1 ^ seed * 0x85EBCA6B;
 		x ^= x >>> 16;
 		x *= 0x7FEB352D;
 		x ^= x >>> 15;
 		x *= 0x846CA68B;
 		x ^= x >>> 16;
+		return x;
+	}
+
+	private static float slotValue(int slot, int seed) {
+		int x = hash(slot, seed);
+		if ((x & 0x300) == 0) {
+			x = hash(slot - 1, seed);
+		}
 		float n = (x & 0xFFFFFFFFL) / 4294967295.0F * 2.0F - 1.0F;
 		return Math.signum(n) * (float) Math.pow(Math.abs(n), 1.5);
 	}

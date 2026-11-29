@@ -1248,7 +1248,7 @@ public final class LuceatScreen extends Screen {
 	private String costText(Setting setting) {
 		PerfTest.Result measured = perf.result(setting);
 		if (measured != null) {
-			return String.format(Locale.ROOT, "%.1f%% of a frame", measured.percent());
+			return String.format(Locale.ROOT, measured.faster() ? "%.1f%% faster" : "%.1f%% of a frame", measured.percent());
 		}
 		return setting.cost() == Cost.NONE ? "" : setting.cost().label();
 	}

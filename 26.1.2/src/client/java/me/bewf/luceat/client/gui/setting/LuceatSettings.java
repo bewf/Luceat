@@ -66,8 +66,11 @@ public final class LuceatSettings {
 			"Sets how strong light around corners is.",
 			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.spillStrength, value -> c.spillStrength = value));
 		all.add(new SliderSetting(LIGHTING, "Shiny surfaces",
-			"Sets how much polished blocks, metal and water catch the light.",
+			"Sets how much polished blocks, metal and water catch the light, and how much block textures show relief under light.",
 			Cost.LOW, true, 0.0F, 1.0F, 0.05F, "", () -> c.shine, value -> c.shine = value));
+		all.add(new SliderSetting(LIGHTING, "Portal depth",
+			"Makes nether portals look like a deep tunnel that shifts as you move around them.",
+			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.portalDepth, value -> c.portalDepth = value));
 		all.add(new SliderSetting(LIGHTING, "Water style",
 			"Draws water as a moving surface with waves, sky reflections and sun glints in place of Minecraft's water texture. Sets how strong they are.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.waterStyle, value -> c.waterStyle = value));
@@ -182,8 +185,8 @@ public final class LuceatSettings {
 				ShadowVolume.reset();
 			}));
 		all.add(new ToggleSetting(PLACED, "Baked placed lights",
-			"Works out placed lights ahead of time on a background thread. Much faster with many lights. Shadows from baked lights have edges about a block wide.",
-			Cost.NONE, false, () -> c.bakedLights, value -> c.bakedLights = value));
+			"Works out far placed lights ahead of time on a background thread instead of live. Entities do not cast shadows from baked lights and shadow edges are about a block wide. Use Test to see whether it is faster on your machine.",
+			Cost.NONE, false, () -> c.bakedLights, value -> c.bakedLights = value).withTest());
 		all.add(new SliderSetting(PLACED, "Light falloff",
 			"Sets how quickly light fades with distance. Higher keeps light close to each source and leaves darker gaps between lights. Lower spreads it out evenly.",
 			Cost.NONE, false, 0.8F, 3.0F, 0.05F, "x", () -> c.lightFalloff, value -> c.lightFalloff = value));
@@ -339,6 +342,7 @@ public final class LuceatSettings {
 			{"Light around corners", "Corner Light", "Light spreads around corners and through gaps."},
 			{"Corner light strength", "Corner Strength", "How strong the light around corners is."},
 			{"Shiny surfaces", "Shiny Surfaces", "How much shiny blocks like polished stone catch the light."},
+			{"Portal depth", "Portal Depth", "Nether portals look like a deep tunnel that shifts as you move."},
 			{"Water style", "Water Style", "Water gets moving ripples, sky reflections and sun glints instead of Minecraft's water texture."},
 			{"Colours from textures", "Texture Colours", "Lights take their colour from the texture, so resource packs change it."},
 			{"Glow on enchanted items", "Enchant Glow", "Enchanted items in your hand give off a faint purple glow."},
