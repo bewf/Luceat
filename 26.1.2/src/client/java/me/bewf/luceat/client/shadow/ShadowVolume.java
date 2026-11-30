@@ -54,16 +54,28 @@ public final class ShadowVolume {
 	private static final int[] cellY = new int[TOTAL];
 	private static final int[] cellZ = new int[TOTAL];
 	private static final boolean[] valid = new boolean[TOTAL];
+	private static final boolean[] unknown = new boolean[TOTAL];
+	private static final int[] unknownX = new int[TOTAL];
+	private static final int[] unknownY = new int[TOTAL];
+	private static final int[] unknownZ = new int[TOTAL];
 	private static final long[] sums = new long[TOTAL];
 	private static final int[] stamps = new int[TOTAL];
 	private static final short[] mirror = new short[DIMENSION * DIMENSION * DIMENSION];
 	private static final Set<Long> dirty = new HashSet<>();
 	private static final ByteBuffer cellData = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE * 2).order(ByteOrder.nativeOrder());
-	private static final ByteBuffer shineData = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE);
+	private static final ByteBuffer shineData = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE * 2);
 	private static final ByteBuffer emptyIds = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE * 2);
 	private static final ByteBuffer brickData = BufferUtils.createByteBuffer(PER_CELL * PER_CELL * PER_CELL);
 	private static final ByteBuffer emptyBricks = BufferUtils.createByteBuffer(PER_CELL * PER_CELL * PER_CELL);
-	private static final ByteBuffer emptyShine = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE);
+	private static final ByteBuffer emptyShine = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE * 2);
+	private static final ByteBuffer unknownShine = BufferUtils.createByteBuffer(CELL_SIZE * CELL_SIZE * CELL_SIZE * 2);
+
+	static {
+		for (int i = 0; i < CELL_SIZE * CELL_SIZE * CELL_SIZE; i++) {
+			unknownShine.put((byte) 0).put((byte) 255);
+		}
+		unknownShine.flip();
+	}
 
 	private static ClientLevel level;
 	private static int texture;
@@ -114,15 +126,17 @@ public final class ShadowVolume {
 	}
 
 	public static long bytes() {
-		return texture == 0 ? 0L : (long) DIMENSION * DIMENSION * DIMENSION * 3L + (long) BRICK_DIM * BRICK_DIM * BRICK_DIM;
+		return texture == 0 ? 0L : (long) DIMENSION * DIMENSION * DIMENSION * 4L + (long) BRICK_DIM * BRICK_DIM * BRICK_DIM;
 	}
 
 	public static void reset() {
 		Arrays.fill(valid, false);
+		Arrays.fill(unknown, false);
 		complete = false;
 		dirty.clear();
 		Occluders.clear();
 		Shine.clear();
+		Wind.clear();
 		PatternAtlas.clear();
 		PlacedLights.clear();
 		ShadowCache.reset();
@@ -253,7 +267,7 @@ public final class ShadowVolume {
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
-		GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, DIMENSION, DIMENSION, DIMENSION, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
+		GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RG8, DIMENSION, DIMENSION, DIMENSION, 0, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + BRICK_UNIT);
 		brickTexture = GL11.glGenTextures();
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, brickTexture);
@@ -311,6 +325,9 @@ public final class ShadowVolume {
 			return;
 		}
 		complete = false;
+		for (int[] cell : missing) {
+			markUnknown(cell[0], cell[1], cell[2]);
+		}
 		missing.sort((a, b) -> Integer.compare(a[3], b[3]));
 		int fills = me.bewf.luceat.client.config.LuceatConfig.get().shadowUpdates;
 		int want = missing.size() > 30 ? fills * 2 : fills;
@@ -388,7 +405,7 @@ public final class ShadowVolume {
 						BlockState state = section.getBlockState(x, y, z);
 						if (state.isAir()) {
 							cellData.putShort((short) 0);
-							shineData.put((byte) 0);
+							shineData.put((byte) 0).put((byte) 0);
 							hash *= 31L;
 							continue;
 						}
@@ -399,8 +416,9 @@ public final class ShadowVolume {
 							brickData.put((z / BRICK * PER_CELL + y / BRICK) * PER_CELL + x / BRICK, (byte) 1);
 						}
 						int shineValue = Shine.of(state);
-						shineData.put((byte) shineValue);
-						hash = hash * 31L + id * 257L + shineValue;
+						int windValue = Wind.code(state, level, pos);
+						shineData.put((byte) shineValue).put((byte) windValue);
+						hash = hash * 31L + id * 257L + shineValue + windValue * 65537L;
 					}
 				}
 			}
@@ -428,7 +446,7 @@ public final class ShadowVolume {
 		GL12.glTexSubImage3D(
 			GL12.GL_TEXTURE_3D, 0,
 			Math.floorMod(cx, CELLS) * CELL_SIZE, Math.floorMod(cy, CELLS) * CELL_SIZE, Math.floorMod(cz, CELLS) * CELL_SIZE,
-			CELL_SIZE, CELL_SIZE, CELL_SIZE, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, shine
+			CELL_SIZE, CELL_SIZE, CELL_SIZE, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, shine
 		);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + BRICK_UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, brickTexture);
@@ -443,7 +461,30 @@ public final class ShadowVolume {
 		cellY[index] = cy;
 		cellZ[index] = cz;
 		valid[index] = true;
+		unknown[index] = false;
 		return true;
+	}
+
+	// a cell that moved into the window still holds the opposite side's data until it is scanned.
+	// G = 255 is never a wind code (kind is at most 7), so it marks the slot as not known yet
+	private static void markUnknown(int cx, int cy, int cz) {
+		int slot = index(cx, cy, cz);
+		if (unknown[slot] && unknownX[slot] == cx && unknownY[slot] == cy && unknownZ[slot] == cz) {
+			return;
+		}
+		valid[slot] = false;
+		unknown[slot] = true;
+		unknownX[slot] = cx;
+		unknownY[slot] = cy;
+		unknownZ[slot] = cz;
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + SHINE_UNIT);
+		GL11.glBindTexture(GL12.GL_TEXTURE_3D, shineTexture);
+		GL12.glTexSubImage3D(
+			GL12.GL_TEXTURE_3D, 0,
+			Math.floorMod(cx, CELLS) * CELL_SIZE, Math.floorMod(cy, CELLS) * CELL_SIZE, Math.floorMod(cz, CELLS) * CELL_SIZE,
+			CELL_SIZE, CELL_SIZE, CELL_SIZE, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE, unknownShine
+		);
+		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 	}
 
 	private static int index(int x, int y, int z) {

@@ -106,6 +106,7 @@ public final class LightEngine {
 		LightVolume.bind(program);
 		EmitterMap.bind(program);
 		EmissionAtlas.bind(program);
+		RiverMap.bind(program);
 		ShaderVariant bound = TerrainShaderPatch.built();
 		if (bound != null && bound.spread()) {
 			LightSpread.bind(program);
@@ -147,6 +148,9 @@ public final class LightEngine {
 		}
 		EmitterMap.update(minecraft.level, found, camera);
 		EmissionAtlas.update();
+		if (config.waterStyle > 0.0F) {
+			RiverMap.update(minecraft.level, camera);
+		}
 		return LightSmoother.apply(found);
 	}
 }

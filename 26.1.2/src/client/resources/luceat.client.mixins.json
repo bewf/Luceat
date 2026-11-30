@@ -21,6 +21,8 @@
     "PlayerTabOverlayMixin",
     "ShaderManagerMixin",
     "SkyHanniTabMixin",
+    "RenderTypeMixin",
+    "SkyRendererMixin",
     "sodium.SodiumChunkRendererMixin",
     "sodium.SodiumShaderLoaderMixin"
   ],

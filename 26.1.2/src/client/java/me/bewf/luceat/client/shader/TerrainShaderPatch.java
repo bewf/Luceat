@@ -6,6 +6,7 @@ import me.bewf.luceat.client.light.EmissionAtlas;
 import me.bewf.luceat.client.light.EmitterMap;
 import me.bewf.luceat.client.light.LightBuffer;
 import me.bewf.luceat.client.light.LightGrid;
+import me.bewf.luceat.client.light.RiverMap;
 import me.bewf.luceat.client.light.LightSpread;
 import me.bewf.luceat.client.light.LightVolume;
 import me.bewf.luceat.client.shadow.EntityShadows;
@@ -42,6 +43,7 @@ public final class TerrainShaderPatch {
 			    vec4 u_LuceatPosRadius[@LIGHTS@];
 			    vec4 u_LuceatColor[@LIGHTS@];
 			    vec4 u_LuceatWater[2];
+			    vec4 u_LuceatWind;
 			};
 			""";
 
@@ -95,15 +97,20 @@ public final class TerrainShaderPatch {
 			    return h * luceatWaterCalm(pos) * u_LuceatBakeParams.w;
 			}
 
-			vec2 luceatWaveGrad(vec3 pos, float footprint) {
+			const vec2 LUCEAT_RIVER_FLOW = vec2(0.966, 0.259);
+
+			vec2 luceatWaveGrad(vec3 pos, float footprint, float river) {
 			    vec2 base = luceatWaterCoord(pos);
 			    float t = u_LuceatCamFrac.w;
-			    vec2 p = luceatWaveWarp(base, t);
+			    vec2 p = luceatWaveWarp(base, t) - LUCEAT_RIVER_FLOW * (t * 1.1 * river);
 			    vec2 grad = vec2(0.0);
 			    for (int i = 0; i < 5; i++) {
 			        vec3 w = LUCEAT_WAVE[i];
+			        float fan = (float(i) - 2.0) * 0.16;
+			        vec2 current = vec2(LUCEAT_RIVER_FLOW.x * cos(fan) - LUCEAT_RIVER_FLOW.y * sin(fan), LUCEAT_RIVER_FLOW.x * sin(fan) + LUCEAT_RIVER_FLOW.y * cos(fan));
+			        vec2 dir = normalize(mix(LUCEAT_WAVE_DIR[i], current, river * 0.85));
 			        float keep = 1.0 - smoothstep(0.35, 0.9, w.x * footprint);
-			        grad -= LUCEAT_WAVE_DIR[i] * (w.y * luceatWaveGain(base, t, i) * w.x * sin(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t) * keep);
+			        grad -= dir * (w.y * luceatWaveGain(base, t, i) * w.x * sin(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t) * keep);
 			    }
 			    return grad * (3.0 * luceatWaterCalm(pos) * u_LuceatBakeParams.w);
 			}
@@ -113,6 +120,75 @@ public final class TerrainShaderPatch {
 
 			@UBO@
 			@WAVES@
+			uniform sampler3D @SHINE@;
+
+			// amplitude per block, flutter, 1 when it hangs from an anchor, how much fast gusts reach it
+			const vec4 LUCEAT_WIND_KIND[9] = vec4[9](
+			    vec4(0.0),
+			    vec4(0.100, 0.55, 0.0, 1.0),
+			    vec4(0.085, 0.45, 0.0, 1.0),
+			    vec4(0.055, 0.25, 0.0, 0.8),
+			    vec4(0.075, 0.50, 0.0, 1.0),
+			    vec4(0.026, 0.10, 0.0, 0.7),
+			    vec4(0.050, 0.40, 1.0, 1.0),
+			    vec4(0.020, 0.06, 1.0, 0.4),
+			    vec4(0.045, 0.45, 0.0, 1.0));
+
+			float luceatWindAt(ivec3 cell) {
+			    ivec3 offset = (cell >> 4) - u_LuceatVol.xyz;
+			    if (any(greaterThan(abs(offset), ivec3(u_LuceatVol.w)))) {
+			        return 0.0;
+			    }
+			    ivec3 m = cell % @DIM@;
+			    m += @DIM@ * ivec3(lessThan(m, ivec3(0)));
+			    return texelFetch(@SHINE@, m, 0).g * 255.0;
+			}
+
+			vec3 luceatWind(vec3 position, float skyLevel) {
+			    float strength = u_LuceatWind.x;
+			    if (strength <= 0.001 || dot(position, position) > 4096.0) {
+			        return vec3(0.0);
+			    }
+			    vec3 world = position + u_LuceatCamFrac.xyz;
+			    ivec3 low = u_LuceatCamBlock.xyz + ivec3(floor(world - vec3(0.0, 0.001, 0.0)));
+			    ivec3 cell = low;
+			    int code = int(luceatWindAt(low) + 0.5);
+			    if (code < 16) {
+			        cell = u_LuceatCamBlock.xyz + ivec3(floor(world + vec3(0.0, 0.001, 0.0)));
+			        code = cell == low ? 0 : int(luceatWindAt(cell) + 0.5);
+			    }
+			    int kind = code >> 4;
+			    if (kind == 0 || kind > 8) {
+			        return vec3(0.0);
+			    }
+			    vec4 kindData = LUCEAT_WIND_KIND[kind];
+			    float within = world.y - float(cell.y - u_LuceatCamBlock.y);
+			    bool hangs = kindData.z > 0.5;
+			    float reach = float(code & 15) + (hangs ? 1.0 - within : within);
+			    reach = clamp(reach, 0.0, 6.0);
+			    float open = u_LuceatWind.y > 0.5 ? smoothstep(0.3, 0.8, skyLevel) : 1.0;
+			    vec2 field = vec2(u_LuceatCamBlock.xz & 4095) + world.xz;
+			    vec2 dir = u_LuceatWind.zw;
+			    vec2 side = vec2(-dir.y, dir.x);
+			    float along = dot(field, dir);
+			    float across = dot(field, side);
+			    float t = u_LuceatCamFrac.w;
+			    float front = sin(along * 0.05 - t * 0.85 + 0.9 * sin(across * 0.022));
+			    float gust = sin(along * 0.21 - t * 2.1 + across * 0.06);
+			    float push = 0.55 + 0.33 * front + 0.12 * kindData.w * gust;
+			    float flutter = 0.5 * sin(t * 3.1 + field.x * 1.7 + field.y * 1.3 + reach) + 0.5 * sin(t * 5.3 + field.y * 2.3 - field.x * 0.9);
+			    if (kind == 8) {
+			        float lean = 0.3 + 0.7 * push;
+			        vec2 ripple = vec2(sin(t * 2.3 + field.x * 0.9 + field.y * 0.6), cos(t * 2.9 + field.y * 0.8 - field.x * 0.5));
+			        float amount = kindData.x * strength * open;
+			        vec2 sway = dir * (amount * lean) + ripple * (amount * kindData.y * lean);
+			        return vec3(sway.x, amount * 0.25 * ripple.x * lean, sway.y);
+			    }
+			    float bend = pow(reach, hangs ? 1.15 : 1.8) * kindData.x * strength * open;
+			    vec2 move = dir * (bend * push) + side * (bend * kindData.y * 0.35 * flutter * push) + dir * (bend * kindData.y * 0.15 * flutter);
+			    return vec3(move.x, 0.0, move.y);
+			}
+
 			float luceatSurfaceLift(vec3 position) {
 			    if (u_LuceatBakeParams.w <= 0.001 || u_LuceatWater[0].z <= 0.0) {
 			        return 0.0;
@@ -860,7 +936,8 @@ public final class TerrainShaderPatch {
 			    if (any(greaterThan(abs(away), ivec3(u_LuceatVol.w)))) {
 			        return -1.0;
 			    }
-			    return texelFetch(@SHINE@, luceatWrap(inner), 0).r;
+			    vec2 stored = texelFetch(@SHINE@, luceatWrap(inner), 0).rg;
+			    return stored.g > 0.99 ? -1.0 : stored.r;
 			}
 
 			float luceatHash(vec3 p) {
@@ -878,12 +955,24 @@ public final class TerrainShaderPatch {
 			    if (shine >= 0.0) {
 			        return shine > 0.99 ? 1.0 : 0.0;
 			    }
-			    return alpha > 0.4 && alpha < 0.95 && tint.b > tint.r * 1.12 ? 1.0 : 0.0;
+			    return alpha > 0.4 && alpha < 0.95 && tint.b > tint.r * 1.02 ? 1.0 : 0.0;
 			}
 
 			vec4 luceatWaterBase(vec4 colour, vec3 pos) {
 			    float style = 1.0 - pow(1.0 - u_LuceatBakeParams.w, 6.0);
 			    return vec4(mix(colour.rgb, vec3(0.70, 0.80, 0.92), style), mix(colour.a, 0.62, style));
+			}
+
+			uniform sampler2D @RIVER@;
+			uniform ivec2 @RIVERORIGIN@;
+
+			float luceatRiverAt(vec3 pos) {
+			    vec2 rel = vec2(u_LuceatCamBlock.xz - @RIVERORIGIN@) + pos.xz + u_LuceatCamFrac.xz;
+			    vec2 uv = rel / @RIVERSPAN@;
+			    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+			        return 0.0;
+			    }
+			    return texture(@RIVER@, uv).r;
 			}
 
 			vec4 luceatWaterGleam(vec3 pos, vec3 normal, vec4 baseColor) {
@@ -894,7 +983,7 @@ public final class TerrainShaderPatch {
 			    vec3 n = normal;
 			    if (normal.y > 0.99) {
 			        vec2 spread = fwidth(pos.xz);
-			        vec2 grad = luceatWaveGrad(pos, max(spread.x, spread.y));
+			        vec2 grad = luceatWaveGrad(pos, max(spread.x, spread.y), luceatRiverAt(pos));
 			        n = normalize(vec3(-grad.x, 1.0, -grad.y));
 			    }
 			    float cosine = clamp(dot(n, view), 0.0, 1.0);
@@ -905,60 +994,55 @@ public final class TerrainShaderPatch {
 			    vec3 fog = u_FogColor.rgb;
 			    vec3 sky = mix(fog, fog * vec3(0.72, 0.86, 1.15), smoothstep(0.0, 0.7, r.y));
 			    float aim = max(dot(r, u_LuceatSun.xyz), 0.0);
-			    float glint = pow(aim, 220.0) * 1.8 + pow(aim, 38.0) * 0.2;
-			    float sunPower = u_LuceatSun.w * (1.0 - luceatShade) * u_LuceatView.x;
+			    float glint = pow(aim, 64.0) * 0.9 + pow(aim, 12.0) * 0.1;
+			    float sunPower = u_LuceatSun.w * (1.0 - luceatShade);
 			    vec3 moonDir = -u_LuceatSun.xyz;
 			    float moonUp = smoothstep(0.02, 0.3, moonDir.y) * (1.0 - smoothstep(-0.1, 0.15, u_LuceatSun.y));
 			    float moonAim = max(dot(r, moonDir), 0.0);
-			    float moonGlint = (pow(moonAim, 280.0) * 1.3 + pow(moonAim, 36.0) * 0.1) * moonUp;
+			    float moonGlint = (pow(moonAim, 80.0) * 0.8 + pow(moonAim, 14.0) * 0.06) * moonUp;
 			    vec3 shine = sky * fresnel + vec3(1.0, 0.93, 0.8) * (glint * sunPower) + vec3(0.62, 0.74, 1.0) * moonGlint;
 			    float style = u_LuceatBakeParams.w;
 			    return vec4(shine * (skyLevel * style), fresnel * 0.85 * style);
 			}
 
 			vec3 luceatGlitter(vec3 pos, vec3 normal, vec4 baseColor) {
-			    float shine = u_LuceatMore.y;
-			    float power = sqrt(u_LuceatSun.w) * mix(1.0, 0.2, smoothstep(0.1, 0.75, u_LuceatSun.y));
+			    float shine = u_LuceatMore.y * u_LuceatView.w;
+			    float low = 1.0 - smoothstep(0.08, 0.5, u_LuceatSun.y);
+			    float power = sqrt(u_LuceatSun.w) * (0.1 + 0.9 * low);
 			    float dist = length(pos);
-			    if (shine <= 0.001 || power < 0.03 || dist > 64.0) {
+			    if (shine <= 0.001 || power < 0.02 || dist > 64.0) {
 			        return vec3(0.0);
 			    }
 			    float band = luceatShineAt(pos, normal, 0.05);
-			    if (band < 0.05 || band > 0.99) {
+			    if (band < 0.05 || band > 0.99 || luceatShineAt(pos, normal, -0.5) > 0.99) {
 			        return vec3(0.0);
 			    }
-			    float rough;
 			    float tight;
 			    float gain;
 			    vec3 tint = vec3(1.0, 0.95, 0.82);
 			    if (abs(band - @SAND@) < 0.012) {
-			        if (normal.y < 0.7) {
-			            return vec3(0.0);
-			        }
-			        rough = 1.3;
-			        tight = 120.0;
-			        gain = 1.0;
+			        tight = 16.0;
+			        gain = 0.24;
 			    } else if (abs(band - @SNOW@) < 0.012) {
-			        if (normal.y < 0.7) {
-			            return vec3(0.0);
-			        }
-			        rough = 1.1;
-			        tight = 90.0;
-			        gain = 0.8;
+			        tight = 14.0;
+			        gain = 0.2;
 			        tint = vec3(0.9, 0.96, 1.0);
+			    } else if (band < 0.3) {
+			        return vec3(0.0);
 			    } else {
-			        rough = mix(0.5, 0.04, band);
-			        tight = mix(20.0, 260.0, band);
-			        gain = mix(0.25, 0.7, band);
+			        tight = mix(18.0, 60.0, band);
+			        gain = mix(0.08, 0.3, band);
 			    }
-			    vec3 cell = floor((vec3(u_LuceatCamBlock.xyz & 1023) + pos + u_LuceatCamFrac.xyz) * 16.0);
-			    vec3 jitter = vec3(luceatHash(cell), luceatHash(cell + 7.1), luceatHash(cell + 13.7)) - 0.5;
-			    vec3 facet = normalize(normal + jitter * rough);
 			    vec3 bisector = normalize(u_LuceatSun.xyz + normalize(-pos));
-			    float spark = pow(max(dot(facet, bisector), 0.0), tight);
+			    float lobe = pow(max(dot(normal, bisector), 0.0), tight);
+			    vec3 texel = floor((pos + u_LuceatCamFrac.xyz + vec3(u_LuceatCamBlock.xyz & 4095) - normal * 0.01) * 16.0);
+			    float chance = luceatHash(texel);
+			    float threshold = 0.15 + 0.8 * chance * chance;
+			    float twinkle = smoothstep(threshold, threshold + 0.3, lobe);
 			    float skyLevel = smoothstep(0.3, 0.85, max(baseColor.r, max(baseColor.g, baseColor.b)));
 			    float fade = 1.0 - smoothstep(24.0, 64.0, dist);
-			    return tint * (spark * gain * shine * u_LuceatView.x * power * skyLevel * fade * (1.0 - luceatShade));
+			    float level = gain * twinkle * lobe * shine * power * skyLevel * fade * (1.0 - luceatShade);
+			    return tint * (level / (1.0 + 2.0 * level));
 			}
 #else
 			float luceatWaterMask(float alpha, vec3 pos, vec3 normal, vec4 tint) {
@@ -977,6 +1061,21 @@ public final class TerrainShaderPatch {
 			    return vec3(0.0);
 			}
 #endif
+
+			vec3 luceatGroundFog(vec3 rgb, vec3 pos) {
+			    float amount = u_LuceatView.z;
+			    if (amount <= 0.001) {
+			        return rgb;
+			    }
+			    float camY = float(u_LuceatCamBlock.y) + u_LuceatCamFrac.y;
+			    float k = 0.07;
+			    float sunY = u_LuceatSun.y;
+			    float twilight = 1.0 + 1.1 * (1.0 - smoothstep(0.0, 0.4, sunY)) * smoothstep(-0.25, 0.0, sunY);
+			    float slope = abs(pos.y * k) < 0.001 ? 1.0 : (1.0 - exp(-k * pos.y)) / (k * pos.y);
+			    float optical = 0.0035 * amount * twilight * length(pos) * exp(-k * clamp(camY - 62.0, -20.0, 200.0)) * slope;
+			    vec3 haze = mix(u_FogColor.rgb, vec3(dot(u_FogColor.rgb, vec3(0.333))), 0.3) * 1.04;
+			    return mix(rgb, haze, clamp(1.0 - exp(-optical), 0.0, 0.85));
+			}
 
 			vec3 luceatFinish(vec3 total, float placedCover, vec3 blockPart, float fade) {
 			    float coverage = smoothstep(0.0, 0.03, placedCover * fade);
@@ -1046,6 +1145,11 @@ public final class TerrainShaderPatch {
 			        ivec3 away = (inner >> 4) - u_LuceatVol.xyz;
 			        if (all(lessThanEqual(abs(away), ivec3(u_LuceatVol.w)))) {
 			            gloss = texelFetch(@SHINE@, luceatWrap(inner), 0).r * u_LuceatMore.y;
+			        }
+			        ivec3 ahead = ivec3(floor(pos + u_LuceatCamFrac.xyz + normal * 0.5)) + u_LuceatCamBlock.xyz;
+			        ivec3 aheadAway = (ahead >> 4) - u_LuceatVol.xyz;
+			        if (all(lessThanEqual(abs(aheadAway), ivec3(u_LuceatVol.w))) && texelFetch(@SHINE@, luceatWrap(ahead), 0).r > 0.99) {
+			            gloss = 0.0;
 			        }
 			    }
 #endif
@@ -1129,7 +1233,7 @@ public final class TerrainShaderPatch {
 			                liveSquares += direct * direct;
 #ifdef LUCEAT_RAYS
 			                if (gloss > 0.01 && ndotl > 0.0) {
-			                    float spec = pow(max(dot(luceatBumped, normalize(dirToLight + viewDir)), 0.0), mix(28.0, 110.0, gloss)) * 0.4 * gloss * curved * strength * u_LuceatView.x;
+			                    float spec = pow(max(dot(luceatBumped, normalize(dirToLight + viewDir)), 0.0), mix(28.0, 110.0, gloss)) * 0.22 * gloss * curved * strength;
 			                    shiny += tint * (spec * u_LuceatState.z) * visible;
 			                }
 #endif
@@ -1209,6 +1313,9 @@ public final class TerrainShaderPatch {
 			.replace("@BAKEEMIT@", LightVolume.EMIT_SAMPLER)
 			.replace("@EMITMAP@", EmitterMap.SAMPLER)
 			.replace("@EMITTEX@", EmissionAtlas.SAMPLER)
+			.replace("@RIVERSPAN@", RiverMap.SIZE * RiverMap.STEP + ".0")
+			.replace("@RIVER@", RiverMap.SAMPLER)
+			.replace("@RIVERORIGIN@", RiverMap.ORIGIN)
 			.replace("@BAKE_X@", Integer.toString(LightVolume.SIDE_X))
 			.replace("@BAKE_Y@", Integer.toString(LightVolume.SIDE_Y))
 			.replace("@BAKE_Z@", Integer.toString(LightVolume.SIDE_Z))
@@ -1264,10 +1371,11 @@ public final class TerrainShaderPatch {
 
 	private static String patchVertex(String source) {
 		String water = VERTEX_WATER.replace("@UBO@", BLOCK_DECL).replace("@WAVES@", WAVES)
+			.replace("@SHINE@", ShadowVolume.SHINE_SAMPLER).replace("@DIM@", Integer.toString(ShadowVolume.DIMENSION))
 			.replace("@BLOCK@", LightBuffer.BLOCK_NAME)
 			.replace("@LIGHTS@", Integer.toString(LightBuffer.MAX_LIGHTS));
 		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;" + water);
-		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    v_LuceatPos = position;");
+		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    position += luceatWind(position, _vert_tex_light_coord.y);\n    v_LuceatPos = position;");
 		return replaceOnce(patched, "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);", "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);\n    v_LuceatBase = _vert_color * texture(u_LightTex, vec2(0.0, _vert_tex_light_coord.y));");
 	}
 
@@ -1276,7 +1384,7 @@ public final class TerrainShaderPatch {
 		String lighting = defines + FRAGMENT_LIGHTING;
 		String patched = replaceOnce(source, "flat in uint v_Material;", "flat in uint v_Material;\n" + lighting);
 		patched = replaceOnce(patched, "color *= v_Color;", "vec3 luceatAlbedo = color.rgb;\n    vec3 luceatFaceNormal = luceatNormal(v_LuceatPos);\n    float luceatWater = luceatWaterMask(color.a, v_LuceatPos, luceatFaceNormal, v_Color);\n    vec3 luceatTilted = luceatRelief(v_TexCoord, v_LuceatPos, luceatFaceNormal);\n    luceatBumped = luceatWater > 0.0 ? luceatFaceNormal : luceatTilted;\n    if (luceatWater > 0.0) {\n        color = luceatWaterBase(color, v_LuceatPos);\n        luceatAlbedo = color.rgb;\n    }\n    color = luceatPortal(u_BlockTex, v_TexCoord, v_LuceatPos, luceatFaceNormal, color);\n    luceatAlbedo = luceatWater > 0.0 ? luceatAlbedo : color.rgb;\n    color *= v_Color;");
-		return replaceOnce(patched, "fragColor = _linearFog(", "vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    float luceatSunRelief = clamp((max(dot(luceatBumped, u_LuceatSun.xyz), 0.0) + 0.15) / (max(dot(luceatFaceNormal, u_LuceatSun.xyz), 0.0) + 0.15), 0.5, 1.5);\n    color.rgb += luceatAlbedo * luceatSunTerm * luceatSunRelief;\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal, v_TexCoord);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n\n    fragColor = _linearFog(");
+		return replaceOnce(patched, "fragColor = _linearFog(", "vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    float luceatSunRelief = clamp((max(dot(luceatBumped, u_LuceatSun.xyz), 0.0) + 0.15) / (max(dot(luceatFaceNormal, u_LuceatSun.xyz), 0.0) + 0.15), 0.5, 1.5);\n    color.rgb += luceatAlbedo * luceatSunTerm * luceatSunRelief;\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal, v_TexCoord);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb = luceatGroundFog(color.rgb, v_LuceatPos);\n\n    fragColor = _linearFog(");
 	}
 
 	private static String replaceOnce(String source, String anchor, String replacement) {

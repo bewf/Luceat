@@ -27,6 +27,7 @@ public final class ShadowReload extends SimplePreparableReloadListener<Object> {
 		BlockRules.rebuild();
 		ShadowVolume.reset();
 		LuceatClouds.reload();
+		me.bewf.luceat.client.shader.EndPortalPipelines.reload();
 		TextBoost.reload();
 	}
 }

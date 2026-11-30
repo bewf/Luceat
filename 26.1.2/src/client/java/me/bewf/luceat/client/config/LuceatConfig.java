@@ -29,6 +29,8 @@ public final class LuceatConfig {
 	public float lightBounce = 0.25F;
 	public float shine = 0.4F;
 	public float portalDepth = 0.8F;
+	public boolean sunGlint = true;
+	public float windSway = 0.6F;
 	public float waterStyle = 0.8F;
 	public boolean lightSpread = false;
 	public boolean sunShadows = false;
@@ -82,6 +84,7 @@ public final class LuceatConfig {
 	public me.bewf.luceat.client.sky.CloudMode cloudMode = me.bewf.luceat.client.sky.CloudMode.IN_GAME;
 	public me.bewf.luceat.client.sky.CloudType cloudType = me.bewf.luceat.client.sky.CloudType.CUMULUS;
 	public me.bewf.luceat.client.sky.CloudQuality cloudQuality = me.bewf.luceat.client.sky.CloudQuality.MEDIUM;
+	public float groundFog = 0.35F;
 	public boolean cloudAutoLocation = true;
 	public double cloudLat = 0.0;
 	public double cloudLon = 0.0;
@@ -197,6 +200,7 @@ public final class LuceatConfig {
 		lightBounce = Math.max(0.0F, Math.min(lightBounce, 1.0F));
 		shine = Math.max(0.0F, Math.min(shine, 1.0F));
 		portalDepth = Math.max(0.0F, Math.min(portalDepth, 1.0F));
+		windSway = Math.max(0.0F, Math.min(windSway, 1.0F));
 		waterStyle = Math.max(0.0F, Math.min(waterStyle, 1.0F));
 		spillStrength = Math.max(0.0F, Math.min(spillStrength, 1.0F));
 		sunShadowStrength = Math.max(0.0F, Math.min(sunShadowStrength, 1.0F));
@@ -235,6 +239,7 @@ public final class LuceatConfig {
 		if (bloom == null) {
 			bloom = BloomLevel.OFF;
 		}
+		groundFog = Math.max(0.0F, Math.min(groundFog, 1.0F));
 		if (cloudQuality == null) {
 			cloudQuality = me.bewf.luceat.client.sky.CloudQuality.MEDIUM;
 		}

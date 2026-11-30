@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import me.bewf.luceat.client.config.LuceatConfig;
+import me.bewf.luceat.client.light.LightSpecs;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL15;
@@ -17,6 +18,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 public final class EntityShadows {
@@ -93,7 +96,7 @@ public final class EntityShadows {
 			return;
 		}
 		boolean humanoid = width <= 0.8 && height / width >= 2.8 && height / width <= 4.1;
-		if (boxCount + (humanoid ? 6 : 1) > MAX_BOXES) {
+		if (boxCount + (humanoid ? 8 : 1) > MAX_BOXES) {
 			return;
 		}
 		Vec3 position = living.getPosition(partialTick);
@@ -147,6 +150,28 @@ public final class EntityShadows {
 			limb(cx, cy, cz, scale, forwardX, forwardZ, sideX, sideZ, 0.125 * sign, 0.75, 0.375, 1.4 * swing * sign);
 			limb(cx, cy, cz, scale, forwardX, forwardZ, sideX, sideZ, 0.375 * sign, 1.375, 0.25, -0.9 * swing * sign);
 		}
+		boolean mainRight = living.getMainArm().name().equals("RIGHT");
+		held(living.getMainHandItem(), mainRight ? -1 : 1, swing, cx, cy, cz, scale, forwardX, forwardZ, sideX, sideZ);
+		held(living.getOffhandItem(), mainRight ? 1 : -1, swing, cx, cy, cz, scale, forwardX, forwardZ, sideX, sideZ);
+	}
+
+	// items that give off light are left out, they would shadow their own light
+	private static void held(ItemStack stack, int sign, double swing, double cx, double cy, double cz, double scale, double forwardX, double forwardZ, double sideX, double sideZ) {
+		if (stack.isEmpty() || LightSpecs.of(stack, false).level() > 0) {
+			return;
+		}
+		double angle = -0.9 * swing * sign;
+		double reach = (-0.7 * Math.sin(angle) + 0.18) * scale;
+		boolean cube = stack.getItem() instanceof BlockItem;
+		double half = (cube ? 0.12 : 0.06) * scale;
+		double tall = (cube ? 0.12 : 0.2) * scale;
+		box(cx + 0.375 * sign * sideX * scale + reach * forwardX,
+			cy + (1.375 - 0.7 * Math.cos(angle)) * scale,
+			cz + 0.375 * sign * sideZ * scale + reach * forwardZ,
+			half, tall, half,
+			sideX, 0.0, sideZ,
+			0.0, 1.0, 0.0,
+			forwardX, 0.0, forwardZ);
 	}
 
 	private static void limb(double cx, double cy, double cz, double scale, double forwardX, double forwardZ, double sideX, double sideZ, double offset, double pivotY, double drop, double angle) {

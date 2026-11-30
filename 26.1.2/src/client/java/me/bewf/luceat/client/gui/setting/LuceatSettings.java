@@ -68,9 +68,18 @@ public final class LuceatSettings {
 		all.add(new SliderSetting(LIGHTING, "Shiny surfaces",
 			"Sets how much polished blocks, metal and water catch the light, and how much block textures show relief under light.",
 			Cost.LOW, true, 0.0F, 1.0F, 0.05F, "", () -> c.shine, value -> c.shine = value));
+		all.add(new SliderSetting(LIGHTING, "Wind sway",
+			"Plants, crops, leaves, vines, chains and hanging lanterns move with one shared wind. Stronger in rain and storms.",
+			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.windSway, value -> c.windSway = value));
+		all.add(new ToggleSetting(LIGHTING, "Sun glints",
+			"Shiny blocks and sand catch a highlight when the low sun is in front of you.",
+			Cost.NONE, false, () -> c.sunGlint, value -> c.sunGlint = value));
 		all.add(new SliderSetting(LIGHTING, "Portal depth",
-			"Makes nether portals look like a deep tunnel that shifts as you move around them.",
+			"Makes nether and End portals look like a deep tunnel that shifts as you move around them. 0 keeps Minecraft's portals.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.portalDepth, value -> c.portalDepth = value));
+		all.add(new SliderSetting(SKY, "Ground fog",
+			"Adds a haze that hangs low over the ground, thickest near sea level and fading with height. It is stronger at sunrise, sunset and in rain, and is not drawn underground or underwater. 0 turns it off.",
+			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.groundFog, value -> c.groundFog = value));
 		all.add(new SliderSetting(LIGHTING, "Water style",
 			"Draws water as a moving surface with waves, sky reflections and sun glints in place of Minecraft's water texture. Sets how strong they are.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.waterStyle, value -> c.waterStyle = value));
@@ -342,7 +351,9 @@ public final class LuceatSettings {
 			{"Light around corners", "Corner Light", "Light spreads around corners and through gaps."},
 			{"Corner light strength", "Corner Strength", "How strong the light around corners is."},
 			{"Shiny surfaces", "Shiny Surfaces", "How much shiny blocks like polished stone catch the light."},
-			{"Portal depth", "Portal Depth", "Nether portals look like a deep tunnel that shifts as you move."},
+			{"Wind sway", "Wind Sway", "Plants, crops, vines, chains and hanging lanterns move with one shared wind."},
+			{"Sun glints", "Sun Glints", "Shiny blocks and sand catch a highlight when the low sun is in front of you."},
+			{"Portal depth", "Portal Depth", "Nether and End portals look like a deep tunnel that shifts as you move."},
 			{"Water style", "Water Style", "Water gets moving ripples, sky reflections and sun glints instead of Minecraft's water texture."},
 			{"Colours from textures", "Texture Colours", "Lights take their colour from the texture, so resource packs change it."},
 			{"Glow on enchanted items", "Enchant Glow", "Enchanted items in your hand give off a faint purple glow."},
