@@ -171,18 +171,16 @@ public final class LuceatSettings {
 			() -> c.cloudType, value -> c.cloudType = value)
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.CUSTOM));
 		all.add(new ChoiceSetting<>(SKY, "Weather location",
-			"Sets where the real weather is taken from.",
-			Cost.NONE, false, CloudPlace.values(), new String[]{"Automatic", "Manual"}, () -> c.cloudAutoLocation ? CloudPlace.AUTOMATIC : CloudPlace.MANUAL, value -> c.cloudAutoLocation = value == CloudPlace.AUTOMATIC)
-			.withNotes("Finds your approximate location from your IP address, once per session. Nothing else is sent.", "Uses the latitude and longitude set below.")
+			"Sets where the real weather is taken from. Search a place by name, region, country or postal code. To change the place, switch back to Real life location and pick Search a place again.",
+			Cost.NONE, false, CloudPlace.values(), new String[]{"Real life location", "Search a place"}, () -> c.cloudAutoLocation ? CloudPlace.AUTOMATIC : CloudPlace.MANUAL, value -> {
+				c.cloudAutoLocation = value == CloudPlace.AUTOMATIC;
+				if (value == CloudPlace.MANUAL) {
+					net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+					minecraft.setScreen(new me.bewf.luceat.client.gui.LocationPicker(minecraft.screen));
+				}
+			})
+			.withNotes("Finds your approximate location from your IP address, once per session. Nothing else is sent.", "Opens a search box. Only the place you pick is used.")
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));
-		all.add(new SliderSetting(SKY, "Latitude",
-			"Sets the latitude the weather is taken from. Positive is north.",
-			Cost.NONE, false, -90.0F, 90.0F, 0.5F, "", () -> c.cloudLat, value -> c.cloudLat = value)
-			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD && !c.cloudAutoLocation));
-		all.add(new SliderSetting(SKY, "Longitude",
-			"Sets the longitude the weather is taken from. Positive is east.",
-			Cost.NONE, false, -180.0F, 180.0F, 0.5F, "", () -> c.cloudLon, value -> c.cloudLon = value)
-			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD && !c.cloudAutoLocation));
 		all.add(new NoteSetting(SKY, "Current weather",
 			"The weather Luceat last fetched.", RealWeather::status)
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));

@@ -87,6 +87,7 @@ public final class LuceatConfig {
 	public float groundFog = 0.35F;
 	public boolean cloudAutoLocation = true;
 	public double cloudLat = 0.0;
+	public String cloudPlaceName = "";
 	public double cloudLon = 0.0;
 	public float cutoutOpacity = 0.9F;
 

@@ -41,7 +41,7 @@ public final class RealWeather {
 
 	public static void refreshIfDue() {
 		LuceatConfig config = LuceatConfig.get();
-		String key = config.cloudAutoLocation + ":" + config.cloudLat + ":" + config.cloudLon;
+		String key = config.cloudAutoLocation + ":" + config.cloudLat + ":" + config.cloudLon + ":" + config.cloudPlaceName;
 		boolean moved = !key.equals(lastKey);
 		long now = System.currentTimeMillis();
 		boolean due = moved || now - loadedAt > REFRESH_MILLIS;
@@ -52,14 +52,15 @@ public final class RealWeather {
 		boolean auto = config.cloudAutoLocation;
 		double lat = config.cloudLat;
 		double lon = config.cloudLon;
-		Thread worker = new Thread(() -> load(auto, lat, lon), "Luceat weather");
+		String name = config.cloudPlaceName;
+		Thread worker = new Thread(() -> load(auto, lat, lon, name), "Luceat weather");
 		worker.setDaemon(true);
 		worker.start();
 	}
 
-	private static void load(boolean auto, double lat, double lon) {
+	private static void load(boolean auto, double lat, double lon, String name) {
 		try {
-			String place = "";
+			String place = auto ? "" : name;
 			if (auto) {
 				if (Double.isNaN(autoLat)) {
 					JsonObject where = get("https://ipwho.is/?fields=success,latitude,longitude,city,country");
