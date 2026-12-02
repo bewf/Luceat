@@ -12,6 +12,7 @@ import me.bewf.luceat.client.light.LightSpread;
 import me.bewf.luceat.client.light.PlacedLights;
 import me.bewf.luceat.client.shadow.ShadowVolume;
 import me.bewf.luceat.client.sky.CloudMode;
+import me.bewf.luceat.client.privacy.Streamer;
 import me.bewf.luceat.client.sky.CloudPlace;
 import me.bewf.luceat.client.sky.CloudType;
 import me.bewf.luceat.client.sky.RealWeather;
@@ -181,6 +182,10 @@ public final class LuceatSettings {
 			})
 			.withNotes("Finds your approximate location from your IP address, once per session. Nothing else is sent.", "Opens a search box. Only the place you pick is used.")
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));
+		all.add(new NoteSetting(SKY, "Location",
+			"The place the weather is taken from.", () -> Streamer.active() ? Streamer.HIDDEN_TEXT : RealWeather.place().isEmpty() ? "Not loaded yet." : RealWeather.place())
+			.withLink(() -> Streamer.active() ? "Disable" : "", Streamer::disable)
+			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));
 		all.add(new NoteSetting(SKY, "Current weather",
 			"The weather Luceat last fetched.", RealWeather::status)
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));
@@ -281,6 +286,10 @@ public final class LuceatSettings {
 			"Fades shadows out past this distance. Lower is faster.",
 			Cost.MEDIUM, false, 8.0F, 128.0F, 8.0F, " blocks", () -> c.shadowDistance, value -> c.shadowDistance = Math.round(value)));
 
+		all.add(new ChoiceSetting<>(GENERAL, "Streamer mode",
+			"Hides the place your weather is taken from while you stream or record.",
+			Cost.NONE, false, Streamer.Mode.values(), new String[]{"Automatic", "On", "Off"}, () -> c.streamerMode, value -> c.streamerMode = value)
+			.withNotes("Turns on while OBS, Streamlabs, XSplit or a similar program is running. Discord's own streamer mode is not read.", "Always hides the place.", "Never hides the place."));
 		all.add(new ChoiceSetting<>(GENERAL, "When a shader pack is on",
 			"Sets what Luceat does while a shader pack is on.",
 			Cost.NONE, false, ShaderPackMode.values(), new String[]{"Disable", "Overwrite", "Compatible"}, () -> c.shaderPacks, value -> c.shaderPacks = value)

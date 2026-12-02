@@ -1351,7 +1351,19 @@ public final class LuceatScreen extends Screen {
 			Glass.right(s, BODY, sl.valueText(), listRight, cy - 4, fade(valueColour, cy - 4));
 			clampedHit(trackLeft() - 10, cy - 10, trackRight(sl) + 10, cy + 10, "sl:" + id, setting, hitTop, areaBottom);
 		} else if (setting instanceof NoteSetting note) {
-			s.text(BODY, Glass.fit(this.chrome, BODY, note.valueText(), listRight - listLeft), listLeft, cy - 4, fade(Glass.SOFT, cy - 4));
+			String link = note.linkText();
+			int linkWidth = link.isEmpty() ? 0 : Texts.width(BODY, link) + 6;
+			String shown = Glass.fit(this.chrome, BODY, note.valueText(), listRight - listLeft - linkWidth);
+			s.text(BODY, shown, listLeft, cy - 4, fade(Glass.SOFT, cy - 4));
+			if (!link.isEmpty()) {
+				int lx = listLeft + s.width(BODY, shown) + 6;
+				int lw = s.width(BODY, link);
+				float over = hoverOf("nl:" + id);
+				int linkColour = Paint.mix(Paint.argb(255, 205, 187, 255), 0xFFFFFFFF, over * 0.5F);
+				s.text(BODY, link, lx, cy - 4, fade(linkColour, cy - 4));
+				Paint.round(s, lx, cy + 7, lx + lw, cy + 8, 1, fade(Paint.alpha(linkColour, 0.35F + 0.5F * over), cy + 7));
+				clampedHit(lx - 3, cy - 9, lx + lw + 3, cy + 9, "nl:" + id, setting, hitTop, areaBottom);
+			}
 		} else if (setting instanceof CardSetting<?> card) {
 			drawCards(s, card, y, hitTop, areaBottom);
 		} else if (setting instanceof ChoiceSetting<?> choice) {
@@ -1952,6 +1964,18 @@ public final class LuceatScreen extends Screen {
 				dragBefore = LuceatConfig.snapshot();
 				dragging = slider;
 				dragSlider(slider, mx);
+			}
+		} else if (setting instanceof NoteSetting note) {
+			String link = note.linkText();
+			if (!link.isEmpty()) {
+				int linkWidth = Texts.width(BODY, link) + 6;
+				String shown = Glass.fit(this.chrome, BODY, note.valueText(), listRight - listLeft - linkWidth);
+				int lx = listLeft + Texts.width(BODY, shown) + 6;
+				if (LuceatLook.inside(mx, my, lx - 3, cy - 9, lx + Texts.width(BODY, link) + 3, cy + 9)) {
+					pushUndo();
+					note.runLink();
+					flushRebuild();
+				}
 			}
 		} else if (setting instanceof ChoiceSetting<?> choice) {
 			if (onTest) {

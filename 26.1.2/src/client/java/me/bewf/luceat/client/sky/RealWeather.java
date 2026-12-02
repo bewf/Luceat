@@ -13,6 +13,7 @@ import com.google.gson.JsonParser;
 
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.config.LuceatConfig;
+import me.bewf.luceat.client.privacy.Streamer;
 
 public final class RealWeather {
 	private static final long REFRESH_MILLIS = 10L * 60L * 1000L;
@@ -20,6 +21,8 @@ public final class RealWeather {
 	private static final AtomicBoolean BUSY = new AtomicBoolean();
 	private static volatile CloudType type = CloudType.CUMULUS;
 	private static volatile String status = "Not loaded yet.";
+	private static volatile String statusWithoutPlace = "Not loaded yet.";
+	private static volatile String shownPlace = "";
 	private static volatile long loadedAt;
 	private static volatile long failedAt;
 	private static volatile double autoLat = Double.NaN;
@@ -36,7 +39,11 @@ public final class RealWeather {
 	}
 
 	public static String status() {
-		return status;
+		return Streamer.active() ? statusWithoutPlace : status;
+	}
+
+	public static String place() {
+		return shownPlace;
 	}
 
 	public static void refreshIfDue() {
@@ -83,11 +90,14 @@ public final class RealWeather {
 			int code = current.get("weather_code").getAsInt();
 			CloudType found = pick(cover, low, high, code);
 			type = found;
-			status = found.label() + ", " + cover + "% cloud cover" + (place.isEmpty() ? "" : " in " + place) + ".";
+			statusWithoutPlace = found.label() + ", " + cover + "% cloud cover.";
+			status = place.isEmpty() ? statusWithoutPlace : statusWithoutPlace.substring(0, statusWithoutPlace.length() - 1) + " in " + place + ".";
+			shownPlace = place;
 			loadedAt = System.currentTimeMillis();
 		} catch (Exception error) {
 			failedAt = System.currentTimeMillis();
 			status = "Could not get the weather, keeping the last one.";
+			statusWithoutPlace = status;
 			Luceat.LOGGER.warn("Luceat weather: {}", error.toString());
 		} finally {
 			BUSY.set(false);

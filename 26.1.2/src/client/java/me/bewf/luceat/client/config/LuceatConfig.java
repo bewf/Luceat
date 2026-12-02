@@ -85,6 +85,7 @@ public final class LuceatConfig {
 	public me.bewf.luceat.client.sky.CloudType cloudType = me.bewf.luceat.client.sky.CloudType.CUMULUS;
 	public me.bewf.luceat.client.sky.CloudQuality cloudQuality = me.bewf.luceat.client.sky.CloudQuality.MEDIUM;
 	public float groundFog = 0.35F;
+	public me.bewf.luceat.client.privacy.Streamer.Mode streamerMode = me.bewf.luceat.client.privacy.Streamer.Mode.AUTOMATIC;
 	public boolean cloudAutoLocation = true;
 	public double cloudLat = 0.0;
 	public String cloudPlaceName = "";
@@ -241,6 +242,9 @@ public final class LuceatConfig {
 			bloom = BloomLevel.OFF;
 		}
 		groundFog = Math.max(0.0F, Math.min(groundFog, 1.0F));
+		if (streamerMode == null) {
+			streamerMode = me.bewf.luceat.client.privacy.Streamer.Mode.AUTOMATIC;
+		}
 		if (cloudQuality == null) {
 			cloudQuality = me.bewf.luceat.client.sky.CloudQuality.MEDIUM;
 		}
