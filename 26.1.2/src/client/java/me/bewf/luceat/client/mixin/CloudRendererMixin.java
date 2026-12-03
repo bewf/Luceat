@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CloudRendererMixin {
 	@Inject(method = "render", at = @At("HEAD"), require = 0)
 	private void luceat$frame(int color, CloudStatus status, float height, int distance, Vec3 camera, long gameTime, float partial, CallbackInfo info) {
-		LuceatClouds.frame(camera, gameTime, partial);
+		LuceatClouds.frame(camera, gameTime, partial, height);
 	}
 
 	@ModifyVariable(method = "render", at = @At("STORE"), ordinal = 0, require = 0)

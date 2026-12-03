@@ -156,6 +156,27 @@ float density(vec2 xz, float height, Column k, int lod, float soft) {
     return clamp(d * 2.3, 0.0, 1.0);
 }
 
+float wake(inout vec3 p, vec3 axis, float speed, float amount, float time) {
+    float along = dot(p, -axis);
+    float trail = 34.0 + speed * 1.6;
+    if (along < -8.0 || along > trail) {
+        return 0.0;
+    }
+    float behind = smoothstep(-8.0, 4.0, along) * (1.0 - smoothstep(0.3 * trail, trail, along));
+    vec3 side = p + axis * along;
+    float radius = 6.0 + max(along, 0.0) * 0.14;
+    float sideSq = dot(side, side);
+    if (sideSq > 9.0 * radius * radius) {
+        return 0.0;
+    }
+    float core = exp(-sideSq / (radius * radius)) * behind * amount;
+    float away = max(sqrt(sideSq), 0.001);
+    float angle = core * 1.3 * sin(along * 0.07 - time * 2.2);
+    vec3 turn = cross(axis, side / away);
+    p += (side / away) * (core * radius * 0.9) + turn * (sin(angle) * radius * 0.8);
+    return core;
+}
+
 void main() {
     if (keepFaces == 0x7fffffff) {
         discard;
@@ -198,6 +219,10 @@ void main() {
     float transmittance = 1.0;
     vec3 accum = vec3(0.0);
     float first = -1.0;
+    float moveSpeed = length(CloudMisc.xyz);
+    float wakeAmount = CloudMisc.w;
+    vec3 moveAxis = CloudMisc.xyz / max(moveSpeed, 0.001);
+    float wakeReach = 40.0 + moveSpeed * 1.6;
     for (int i = 0; i < steps; i++) {
         float u = (float(i) + jitter) / float(steps);
         float t = tMin + span * pow(u, 1.7);
@@ -206,10 +231,14 @@ void main() {
         int lod = measure < 2.5 ? 0 : (measure < 9.0 ? 1 : 2);
         float soft = (1.0 - smoothstep(5.0, 22.0, measure)) * SOFTEN;
         vec3 p = dir * t;
+        float cut = 0.0;
+        if (wakeAmount > 0.001 && t < wakeReach) {
+            cut = wake(p, moveAxis, moveSpeed, wakeAmount, CloudCam.w);
+        }
         vec2 xz = camera + p.xz;
         float height = p.y - base;
         Column k = column(xz);
-        float d = density(xz, height, k, lod, soft);
+        float d = density(xz, height, k, lod, soft) * (1.0 - 0.6 * cut);
         if (d > 0.01) {
             float od = 0.0;
             int taps = lod == 2 ? 1 : LUCEAT_TAPS;

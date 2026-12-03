@@ -44,7 +44,8 @@ public final class LuceatClouds {
 		if (!config.enabled || !config.luceatClouds || IrisCompat.packOn()) {
 			return vanilla;
 		}
-		RenderPipeline custom = pipeline(wanted(), LuceatConfig.get().cloudQuality);
+		CloudType type = wanted();
+		RenderPipeline custom = pipeline(type, config.cloudQuality);
 		if (custom == null) {
 			return vanilla;
 		}
@@ -52,13 +53,14 @@ public final class LuceatClouds {
 			announced = true;
 			Luceat.LOGGER.info("Luceat clouds: drawing with the Luceat cloud shader");
 		}
-		CloudUniform.update();
+		CloudUniform.update(type);
 		active = true;
 		return custom;
 	}
 
-	public static void frame(Vec3 camera, long gameTime, float partial) {
-		CloudUniform.frame(camera, gameTime, partial);
+	public static void frame(Vec3 camera, long gameTime, float partial, float cloudHeight) {
+		CloudUniform.frame(camera, gameTime, partial, cloudHeight);
+		CloudSky.frame(camera, cloudHeight);
 		noise = Minecraft.getInstance().getTextureManager().getTexture(NOISE);
 	}
 
@@ -86,6 +88,7 @@ public final class LuceatClouds {
 	public static void reload() {
 		PIPELINES.clear();
 		TRIED.clear();
+		CloudField.reload();
 	}
 
 	public static CloudType wanted() {
@@ -113,8 +116,8 @@ public final class LuceatClouds {
 		if (level == null) {
 			return CloudType.CUMULUS;
 		}
-		float rain = level.getRainLevel(1.0F);
-		float thunder = level.getThunderLevel(1.0F);
+		float rain = CloudSky.rawRain(level, 1.0F);
+		float thunder = CloudSky.rawThunder(level, 1.0F);
 		raining = raining ? rain > 0.3F : rain > 0.5F;
 		if (thunder > 0.5F) {
 			return CloudType.STORM;

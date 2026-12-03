@@ -81,6 +81,8 @@ public final class LuceatConfig {
 	public boolean glassTint = true;
 	public BloomLevel bloom = BloomLevel.OFF;
 	public boolean luceatClouds = true;
+	public boolean cloudWake = true;
+	public boolean cloudWeather = true;
 	public me.bewf.luceat.client.sky.CloudMode cloudMode = me.bewf.luceat.client.sky.CloudMode.IN_GAME;
 	public me.bewf.luceat.client.sky.CloudType cloudType = me.bewf.luceat.client.sky.CloudType.CUMULUS;
 	public me.bewf.luceat.client.sky.CloudQuality cloudQuality = me.bewf.luceat.client.sky.CloudQuality.MEDIUM;

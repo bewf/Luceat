@@ -14,6 +14,7 @@ import me.bewf.luceat.client.light.SunLight;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
 public final class CloudUniform {
@@ -24,33 +25,50 @@ public final class CloudUniform {
 	private static final ByteBuffer SCRATCH = BufferUtils.createByteBuffer(SIZE);
 	private static int handle;
 	private static double cameraX;
+	private static double cameraY;
 	private static double cameraZ;
+	private static float cloudHeight;
+	private static double velocityX;
+	private static double velocityY;
+	private static double velocityZ;
+	private static long lastNanos;
 	private static long gameTime;
 	private static float partial;
 
 	private CloudUniform() {
 	}
 
-	public static void frame(Vec3 camera, long time, float partialTick) {
+	public static void frame(Vec3 camera, long time, float partialTick, float height) {
 		cameraX = camera.x;
+		cameraY = camera.y;
 		cameraZ = camera.z;
+		cloudHeight = height;
 		gameTime = time;
 		partial = partialTick;
 	}
 
-	public static void update() {
+	private static double fieldX() {
+		double scroll = (gameTime % 24000L + partial) * 0.03;
+		return ((cameraX + scroll) % 720.0 + 720.0) % 720.0;
+	}
+
+	private static double fieldZ() {
+		return ((cameraZ + 3.96) % 720.0 + 720.0) % 720.0;
+	}
+
+	public static void update(CloudType type) {
 		Minecraft minecraft = Minecraft.getInstance();
 		ClientLevel level = minecraft.level;
 		LuceatConfig config = LuceatConfig.get();
 		float[] sun = SunLight.values(level, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), config);
-		double scroll = (gameTime % 24000L + partial) * 0.03;
-		double x = ((cameraX + scroll) % 720.0 + 720.0) % 720.0;
-		double z = ((cameraZ + 3.96) % 720.0 + 720.0) % 720.0;
+		double x = fieldX();
+		double z = fieldZ();
+		CloudSky.sunShade(type, sun[0], sun[1], sun[2], x, z, cameraY, cloudHeight);
 
 		SCRATCH.clear();
 		SCRATCH.putFloat(sun[0]).putFloat(sun[1]).putFloat(sun[2]).putFloat(sun[3]);
 		SCRATCH.putFloat((float) x).putFloat(0.0F).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
-		SCRATCH.putFloat(0.0F).putFloat(0.0F).putFloat(0.0F).putFloat(0.0F);
+		SCRATCH.putFloat((float) velocityX).putFloat((float) velocityY).putFloat((float) velocityZ).putFloat(wake(minecraft.player, type, config));
 		SCRATCH.flip();
 
 		if (handle == 0) {
@@ -63,6 +81,32 @@ public final class CloudUniform {
 		GL15.glBufferSubData(GL31.GL_UNIFORM_BUFFER, 0L, SCRATCH);
 		GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, 0);
 		GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, BINDING, handle);
+	}
+
+	private static float wake(LocalPlayer player, CloudType type, LuceatConfig config) {
+		long now = System.nanoTime();
+		double seconds = Math.min((now - lastNanos) / 1.0E9, 0.25);
+		lastNanos = now;
+		if (player == null || !config.cloudWake) {
+			velocityX = velocityY = velocityZ = 0.0;
+			return 0.0F;
+		}
+		double base = cloudHeight + type.lift();
+		double outside = Math.max(Math.max(base - cameraY, cameraY - (base + type.depth() * 1.3)), 0.0);
+		Vec3 motion = player.getDeltaMovement().scale(20.0);
+		double blend = 1.0 - Math.exp(-seconds * 6.0);
+		velocityX += (motion.x - velocityX) * blend;
+		velocityY += (motion.y - velocityY) * blend;
+		velocityZ += (motion.z - velocityZ) * blend;
+		double speed = Math.sqrt(velocityX * velocityX + velocityY * velocityY + velocityZ * velocityZ);
+		double fast = smooth(12.0, 40.0, speed);
+		double near = 1.0 - smooth(0.0, 60.0, outside);
+		return (float) (fast * near);
+	}
+
+	private static double smooth(double from, double to, double value) {
+		double t = Math.max(0.0, Math.min(1.0, (value - from) / (to - from)));
+		return t * t * (3.0 - 2.0 * t);
 	}
 
 	public static boolean attach(Object compiledPipeline) {

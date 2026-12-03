@@ -154,6 +154,14 @@ public final class LuceatSettings {
 		all.add(new ToggleSetting(SKY, "Clouds",
 			"Draws clouds with real thickness at their own heights. They are lit by the sun, shade themselves and fade into the haze with distance. Each pixel is traced through the cloud layer, so this costs some GPU time. Off uses Minecraft's clouds. Fast clouds are not changed.",
 			Cost.MEDIUM, false, () -> c.luceatClouds, value -> c.luceatClouds = value));
+		all.add(new ToggleSetting(SKY, "Cloud weather",
+			"Rain stops when you climb above the cloud layer, and a cloud passing over the sun dims the daylight.",
+			Cost.NONE, false, () -> c.cloudWeather, value -> c.cloudWeather = value)
+			.visibleWhen(() -> c.luceatClouds));
+		all.add(new ToggleSetting(SKY, "Fly-through",
+			"Clouds part and swirl behind you when you fly or fall through them fast. It only runs while you move fast and are close to a cloud layer, so it costs nothing the rest of the time.",
+			Cost.LOW, false, () -> c.cloudWake, value -> c.cloudWake = value)
+			.visibleWhen(() -> c.luceatClouds));
 		all.add(new ChoiceSetting<>(SKY, "Cloud quality",
 			"Sets how many samples trace each pixel of cloud. Lower is faster and grainier.",
 			Cost.MEDIUM, false, me.bewf.luceat.client.sky.CloudQuality.values(), new String[]{"Low", "Medium", "High"}, () -> c.cloudQuality, value -> c.cloudQuality = value)
