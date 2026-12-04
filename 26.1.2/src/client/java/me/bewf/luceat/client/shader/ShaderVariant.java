@@ -8,6 +8,7 @@ import me.bewf.luceat.client.light.LightSpread;
 public enum ShaderVariant {
 	OFF(false, false),
 	LEAN(false, false),
+	WIND(false, false),
 	FULL(true, false),
 	LEAN_SPREAD(false, true),
 	FULL_SPREAD(true, true);
@@ -29,7 +30,7 @@ public enum ShaderVariant {
 	}
 
 	public boolean usesVolume() {
-		return rays || spread;
+		return rays || spread || this == WIND;
 	}
 
 	public static ShaderVariant wanted() {
@@ -37,11 +38,14 @@ public enum ShaderVariant {
 		if (!config.enabled || !RenderBackend.terrainPathAvailable()) {
 			return OFF;
 		}
-		boolean wantRays = config.shadows && (config.shadowedLights > 0 || config.placedShadows != ShadowQuality.OFF) || config.lightBounce > 0.0F || config.shine > 0.0F || config.sunShadows || config.caustics || config.windSway > 0.0F;
+		boolean wantRays = config.shadows && (config.shadowedLights > 0 || config.placedShadows != ShadowQuality.OFF) || config.lightBounce > 0.0F || config.shine > 0.0F || config.sunShadows || config.caustics || config.waterStyle > 0.0F;
 		boolean wantSpread = config.lightSpread && LightSpread.supported();
 		if (wantSpread) {
 			return wantRays ? FULL_SPREAD : LEAN_SPREAD;
 		}
-		return wantRays ? FULL : LEAN;
+		if (wantRays) {
+			return FULL;
+		}
+		return config.windSway > 0.0F ? WIND : LEAN;
 	}
 }

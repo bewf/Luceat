@@ -841,12 +841,19 @@ public final class TerrainShaderPatch {
 
 			vec3 luceatRelief(vec2 uv, vec3 pos, vec3 normal) {
 #ifdef LUCEAT_BAKE
+			    if (u_LuceatMore.y <= 0.0) {
+			        return normal;
+			    }
 			    vec3 dp1 = dFdx(pos);
 			    vec3 dp2 = dFdy(pos);
 			    vec2 duv1 = dFdx(uv);
 			    vec2 duv2 = dFdy(uv);
+			    float reach = 1.0 - smoothstep(20.0, 40.0, length(pos));
+			    if (reach <= 0.0) {
+			        return normal;
+			    }
 			    vec4 data = textureLod(@EMITTEX@, uv, 0.0);
-			    float amount = smoothstep(0.0, 0.1, u_LuceatMore.y) * (0.6 + 0.4 * u_LuceatMore.y) * (1.0 - smoothstep(20.0, 40.0, length(pos))) * step(0.99, data.a);
+			    float amount = smoothstep(0.0, 0.1, u_LuceatMore.y) * (0.6 + 0.4 * u_LuceatMore.y) * reach * step(0.99, data.a);
 			    vec2 slope = (data.gb - 0.502) * 2.0;
 			    vec3 dp2perp = cross(dp2, normal);
 			    vec3 dp1perp = cross(normal, dp1);
