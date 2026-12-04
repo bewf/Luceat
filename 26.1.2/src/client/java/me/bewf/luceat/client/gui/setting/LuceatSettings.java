@@ -76,7 +76,7 @@ public final class LuceatSettings {
 			"Shiny blocks and sand catch a highlight when the low sun is in front of you.",
 			Cost.NONE, false, () -> c.sunGlint, value -> c.sunGlint = value));
 		all.add(new SliderSetting(LIGHTING, "Portal depth",
-			"Makes nether and End portals look like a deep tunnel that shifts as you move around them. 0 keeps Minecraft's portals.",
+			"Nether portals open onto a void with floating dust that shifts as you move, and portal particles drift into it. End portals look like a deep tunnel. Higher values push the layers further back. 0 keeps Minecraft's portals.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.portalDepth, value -> c.portalDepth = value));
 		all.add(new SliderSetting(SKY, "Ground fog",
 			"Adds a haze that hangs low over the ground, thickest near sea level and fading with height. It is stronger at sunrise, sunset and in rain, and is not drawn underground or underwater. 0 turns it off.",

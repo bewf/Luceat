@@ -20,6 +20,7 @@
     "OptionsBlurMixin",
     "ParticleMixin",
     "PlayerTabOverlayMixin",
+    "PortalParticleMixin",
     "ShaderManagerMixin",
     "SkyHanniTabMixin",
     "RenderTypeMixin",

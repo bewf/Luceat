@@ -44,6 +44,9 @@ public final class TerrainShaderPatch {
 			    vec4 u_LuceatColor[@LIGHTS@];
 			    vec4 u_LuceatWater[2];
 			    vec4 u_LuceatWind;
+			    vec4 u_LuceatPortal;
+			    vec4 u_LuceatPortals[8];
+			    vec4 u_LuceatMotes[96];
 			};
 			""";
 
@@ -859,52 +862,82 @@ public final class TerrainShaderPatch {
 #endif
 			}
 
+			float luceatPortalHash(vec2 p) {
+			    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+			}
+
 			vec4 luceatPortal(sampler2D tex, vec2 uv, vec3 pos, vec3 normal, vec4 surface) {
-#ifdef LUCEAT_BAKE
-			    vec3 dp1 = dFdx(pos);
-			    vec3 dp2 = dFdy(pos);
-			    vec2 duv1 = dFdx(uv);
-			    vec2 duv2 = dFdy(uv);
-			    vec4 data = textureLod(@EMITTEX@, uv, 0.0);
-			    float code = data.a * 255.0 - 128.0;
-			    if (code < 3.5 || code > 8.5 || u_LuceatView.y <= 0.0) {
+			    vec4 rect = u_LuceatPortal;
+			    if (u_LuceatView.y <= 0.0 || rect.z <= rect.x || any(lessThan(uv, rect.xy)) || any(greaterThan(uv, rect.zw))) {
 			        return surface;
 			    }
-			    float size = exp2(floor(code + 0.5));
-			    vec2 atlas = vec2(textureSize(tex, 0));
-			    vec2 local = floor(data.gb * 255.0 + 0.5);
-			    vec2 across = (local + fract(uv * atlas)) / size;
-			    vec2 origin = uv - across * size / atlas;
-			    vec3 dp2perp = cross(dp2, normal);
-			    vec3 dp1perp = cross(normal, dp1);
-			    vec3 eu = normalize(dp2perp * duv1.x + dp1perp * duv2.x + 1.0e-9);
-			    vec3 ev = normalize(dp2perp * duv1.y + dp1perp * duv2.y + 1.0e-9);
-			    vec3 view = normalize(-pos);
-			    vec2 slide = clamp(vec2(dot(view, eu), dot(view, ev)) / max(abs(dot(view, normal)), 0.12), vec2(-2.0), vec2(2.0));
-			    vec3 total = vec3(0.0);
-			    float weights = 0.0;
-			    float seen = 0.0;
-			    for (int i = 0; i < 10; i++) {
-			        float depth = (float(i) + 0.5) * 0.3;
-			        float angle = float(i) * 1.1;
-			        vec2 from = across - 0.5 - slide * depth;
-			        vec2 turned = vec2(cos(angle) * from.x - sin(angle) * from.y, sin(angle) * from.x + cos(angle) * from.y) + 0.5;
-			        vec2 mirrored = 1.0 - abs(1.0 - 2.0 * fract(turned * 0.5));
-			        vec4 layer = textureLod(tex, origin + clamp(mirrored, 0.001, 0.999) * size / atlas, 0.0);
-			        float fall = exp(-depth * 0.8);
-			        total += layer.rgb * (layer.a * fall);
-			        seen += layer.a * fall;
-			        weights += fall;
+			    int slot = -1;
+			    vec3 rel = vec3(0.0);
+			    vec2 extent = vec2(0.0);
+			    bool turned = false;
+			    for (int i = 0; i < 4; i++) {
+			        vec4 head = u_LuceatPortals[i * 2];
+			        vec4 size = u_LuceatPortals[i * 2 + 1];
+			        vec3 d = pos - head.xyz;
+			        bool along = head.w > 0.5;
+			        if (slot < 0 && size.x > 0.0 && abs(along ? d.z : d.x) <= size.x + 0.05 && abs(d.y) <= size.y + 0.05 && abs(along ? d.x : d.z) < 0.3) {
+			            slot = i;
+			            rel = d;
+			            extent = size.xy;
+			            turned = along;
+			        }
 			    }
-			    vec3 deep = vec3(0.03, 0.0, 0.09) + (total / weights) * 1.7;
-			    float strength = clamp(u_LuceatView.y, 0.0, 1.0);
-			    vec4 result = surface;
-			    result.rgb = mix(surface.rgb, deep, 0.85 * strength);
-			    result.a = mix(surface.a, clamp(max(surface.a, 0.75), 0.0, 0.92), strength);
-			    return result;
-#else
-			    return surface;
-#endif
+			    if (slot < 0) {
+			        return surface;
+			    }
+			    vec3 dir = normalize(pos);
+			    vec2 start = vec2(turned ? rel.z : rel.x, rel.y);
+			    vec2 slide = vec2(turned ? dir.z : dir.x, dir.y) / max(abs(turned ? dir.x : dir.z), 0.1);
+			    float zoom = clamp(u_LuceatView.y / 0.8, 0.3, 1.5);
+			    float time = u_LuceatCamFrac.w;
+			    vec2 centre = (start + slide * 6.0 * zoom) / (max(extent.x, extent.y) * 2.2 * zoom);
+			    float radius = length(centre);
+			    float arms = 0.5 + 0.5 * cos(atan(centre.y, centre.x) * 2.0 + radius * 6.0 - time * 0.5);
+			    float core = exp(-radius * radius * 1.6);
+			    vec3 color = vec3(0.02, 0.0, 0.07);
+			    color += mix(vec3(0.08, 0.02, 0.26), vec3(0.50, 0.18, 0.90), arms * 0.5) * (core * 0.85 + 0.12);
+			    for (int k = 0; k < 9; k++) {
+			        float level = float(k) / 8.0;
+			        float z = 0.8 * pow(1.75, float(k)) * zoom;
+			        float cell = mix(0.9, 2.4, level);
+			        vec2 p = start + slide * z;
+			        p.y -= time * 0.15 / (1.0 + z * 0.2);
+			        vec2 id = floor(p / cell);
+			        vec2 local = fract(p / cell);
+			        float pick = luceatPortalHash(id + float(k) * 17.3);
+			        if (pick < mix(0.78, 0.40, level)) {
+			            continue;
+			        }
+			        vec2 spot = vec2(0.2 + 0.6 * luceatPortalHash(id * 1.7 + 3.1), 0.2 + 0.6 * luceatPortalHash(id * 2.3 + 7.7));
+			        spot += 0.12 * vec2(sin(time * 0.6 + pick * 40.0), cos(time * 0.5 + pick * 30.0));
+			        float radius = mix(0.009, 0.002, level) * (5.0 + z) * (0.6 + 0.8 * luceatPortalHash(id * 3.1 + 1.3));
+			        vec2 off = (local - spot) * cell;
+			        float glow = exp(-dot(off, off) / (radius * radius) * 2.5);
+			        vec3 tint = mix(vec3(0.55, 0.33, 1.0), vec3(0.85, 0.5, 1.0), luceatPortalHash(id * 4.7 + 9.1));
+			        color += tint * glow * mix(0.9, 0.7, level);
+			    }
+			    float reachFrag = length(pos);
+			    for (int m = 0; m < 48; m++) {
+			        vec4 mote = u_LuceatMotes[m * 2];
+			        if (mote.w <= 0.0) {
+			            continue;
+			        }
+			        float along = dot(dir, mote.xyz);
+			        if (along <= reachFrag) {
+			            continue;
+			        }
+			        vec3 off = mote.xyz - dir * along;
+			        if (dot(off, off) > mote.w * mote.w * 9.0) {
+			            continue;
+			        }
+			        color += u_LuceatMotes[m * 2 + 1].rgb * exp(-dot(off, off) / (mote.w * mote.w) * 3.2);
+			    }
+			    return vec4(color, 1.0);
 			}
 
 			vec3 luceatEmit(vec3 lit, vec3 albedo, vec3 pos, vec3 normal, vec2 uv) {

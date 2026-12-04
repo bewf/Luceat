@@ -23,7 +23,7 @@ public final class LightBuffer {
 	public static final String BLOCK_NAME = "LuceatLights";
 
 	private static final int HEADER = 224;
-	private static final int SIZE = HEADER + MAX_LIGHTS * 32 + 32 + 16;
+	private static final int SIZE = HEADER + MAX_LIGHTS * 32 + 32 + 32 + 128 + 1536;
 
 	private final ByteBuffer scratch = BufferUtils.createByteBuffer(SIZE);
 	private int handle;
@@ -78,6 +78,13 @@ public final class LightBuffer {
 		}
 		float[] wind = WindField.values(minecraft.level, config);
 		this.scratch.putFloat(wind[0]).putFloat(wind[1]).putFloat(wind[2]).putFloat(wind[3]);
+		this.scratch.putFloat(rects[8]).putFloat(rects[9]).putFloat(rects[10]).putFloat(rects[11]);
+		for (float value : PortalField.values(minecraft.level, camera, config.portalDepth > 0.0F)) {
+			this.scratch.putFloat(value);
+		}
+		for (float value : PortalMotes.values(camera, config.portalDepth > 0.0F)) {
+			this.scratch.putFloat(value);
+		}
 		this.scratch.flip();
 
 		if (this.handle == 0) {
