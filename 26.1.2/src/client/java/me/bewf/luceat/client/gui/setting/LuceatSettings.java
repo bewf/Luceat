@@ -65,7 +65,7 @@ public final class LuceatSettings {
 			Cost.MEDIUM, false, () -> c.lightSpread, value -> c.lightSpread = value).blockedBy(LightSpread::blocker, LightSpread::shortBlocker, LightSpread::blockerDetail));
 		all.add(new SliderSetting(LIGHTING, "Corner light strength",
 			"Sets how strong light around corners is.",
-			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.spillStrength, value -> c.spillStrength = value));
+			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.spillStrength, value -> c.spillStrength = value).withTest());
 		all.add(new SliderSetting(LIGHTING, "Shiny surfaces",
 			"Sets how much polished blocks, metal and water catch the light, and how much block textures show relief under light.",
 			Cost.LOW, true, 0.0F, 1.0F, 0.05F, "", () -> c.shine, value -> c.shine = value));
@@ -74,7 +74,7 @@ public final class LuceatSettings {
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.windSway, value -> c.windSway = value));
 		all.add(new ToggleSetting(LIGHTING, "Sun glints",
 			"Shiny blocks and sand catch a highlight when the low sun is in front of you.",
-			Cost.NONE, false, () -> c.sunGlint, value -> c.sunGlint = value));
+			Cost.NONE, false, () -> c.sunGlint, value -> c.sunGlint = value).withTest());
 		all.add(new SliderSetting(LIGHTING, "Portal depth",
 			"Nether portals open onto a void with floating dust that shifts as you move, and portal particles drift into it. End portals look like a deep tunnel. Higher values push the layers further back. 0 keeps Minecraft's portals.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.portalDepth, value -> c.portalDepth = value));
@@ -156,7 +156,7 @@ public final class LuceatSettings {
 			Cost.MEDIUM, false, () -> c.luceatClouds, value -> c.luceatClouds = value));
 		all.add(new ToggleSetting(SKY, "Cloud weather",
 			"Rain stops when you climb above the cloud layer, and a cloud passing over the sun dims the daylight.",
-			Cost.NONE, false, () -> c.cloudWeather, value -> c.cloudWeather = value)
+			Cost.NONE, false, () -> c.cloudWeather, value -> c.cloudWeather = value).withTest()
 			.visibleWhen(() -> c.luceatClouds));
 		all.add(new ToggleSetting(SKY, "Fly-through",
 			"Clouds part and swirl behind you when you fly or fall through them fast. It only runs while you move fast and are close to a cloud layer, so it costs nothing the rest of the time.",
@@ -211,7 +211,7 @@ public final class LuceatSettings {
 			Cost.NONE, false, 0.8F, 3.0F, 0.05F, "x", () -> c.lightFalloff, value -> c.lightFalloff = value));
 		all.add(new SliderSetting(PLACED, "Emissive glow",
 			"Sets how much the glowing parts of lanterns, torches, glowstone and similar blocks and items brighten and turn white.",
-			Cost.NONE, false, 0.0F, 2.0F, 0.05F, "x", () -> c.emissiveGlow, value -> c.emissiveGlow = value));
+			Cost.NONE, false, 0.0F, 2.0F, 0.05F, "x", () -> c.emissiveGlow, value -> c.emissiveGlow = value).withTest());
 		all.add(new SliderSetting(PLACED, "Placed light strength",
 			"Sets how bright placed lights are.",
 			Cost.NONE, false, 0.0F, 2.0F, 0.05F, "x", () -> c.placedStrength, value -> c.placedStrength = value));
@@ -223,7 +223,7 @@ public final class LuceatSettings {
 			}));
 		all.add(new ToggleSetting(PLACED, "Directional light",
 			"Lights with a body, like a campfire, shine from where light can escape instead of evenly from one point.",
-			Cost.NONE, false, () -> c.directionalLights, value -> c.directionalLights = value));
+			Cost.NONE, false, () -> c.directionalLights, value -> c.directionalLights = value).withTest());
 		all.add(new ToggleSetting(PLACED, "Blocks from other mods",
 			"Gives glowing blocks from other mods a Luceat light, coloured from their texture.",
 			Cost.LOW, false, () -> c.autoLights, value -> {
@@ -232,7 +232,7 @@ public final class LuceatSettings {
 			}));
 		all.add(new SliderSetting(PLACED, "Replace normal light",
 			"Sets how much of Minecraft's block light Luceat replaces near its own lights.",
-			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.vanillaReplace, value -> c.vanillaReplace = value));
+			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.vanillaReplace, value -> c.vanillaReplace = value).withTest());
 		all.add(new SliderSetting(PLACED, "Smallest light",
 			"Skips light blocks dimmer than this, like candles and small buds.",
 			Cost.LOW, false, 1.0F, 15.0F, 1.0F, "", () -> c.placedMinLevel, value -> {
@@ -260,26 +260,26 @@ public final class LuceatSettings {
 			Cost.LOW, false, () -> c.naturalLights, value -> c.naturalLights = value));
 		all.add(new ToggleSetting(SOURCES, "Light on mobs and items",
 			"Lights up players, mobs and dropped items near a light.",
-			Cost.NONE, false, () -> c.entityLights, value -> c.entityLights = value));
+			Cost.NONE, false, () -> c.entityLights, value -> c.entityLights = value).withTest());
 		all.add(new ToggleSetting(SOURCES, "Light on particles",
 			"Lights up smoke, sparks and other particles near a light.",
-			Cost.NONE, false, () -> c.particleLights, value -> c.particleLights = value));
+			Cost.NONE, false, () -> c.particleLights, value -> c.particleLights = value).withTest());
 		all.add(new SliderSetting(SOURCES, "Held light height",
 			"Sets how high you hold a light. The light and the item in your hand move together, so a torch or lamp rises and drops with the slider. Applies to torches, lamps and any item that gives light.",
 			Cost.NONE, false, 0.3F, 1.0F, 0.02F, "", () -> c.heldHeight, value -> c.heldHeight = value));
 		all.add(new SliderSetting(SOURCES, "Fire flicker",
 			"Sets how hard warm lights like torches flicker.",
-			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.flicker, value -> c.flicker = value));
+			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.flicker, value -> c.flicker = value).withTest());
 		all.add(new ToggleSetting(SOURCES, "Water puts out lights",
 			"Puts out torches, campfires and similar items under water.",
-			Cost.NONE, false, () -> c.waterPutsOutLights, value -> c.waterPutsOutLights = value));
+			Cost.NONE, false, () -> c.waterPutsOutLights, value -> c.waterPutsOutLights = value).withTest());
 
 		all.add(new SliderSetting(PERFORMANCE, "Most lights at once",
 			"Sets how many lights can be active at once. Each pixel only checks nearby lights.",
 			Cost.LOW, false, 4.0F, 256.0F, 4.0F, "", () -> c.maxLights, value -> c.maxLights = Math.round(value)));
 		all.add(new ToggleSetting(PERFORMANCE, "Join faraway lights",
 			"Joins lights that are far from you and close together into one bigger light.",
-			Cost.NONE, false, () -> c.mergeFarLights, value -> c.mergeFarLights = value));
+			Cost.NONE, false, () -> c.mergeFarLights, value -> c.mergeFarLights = value).withTest());
 		all.add(new ToggleSetting(PERFORMANCE, "Adaptive quality",
 			"Eases shadows and bounce down when the frame rate drops, then brings them back.",
 			Cost.NONE, false, () -> c.adaptiveQuality, value -> c.adaptiveQuality = value));
@@ -310,13 +310,13 @@ public final class LuceatSettings {
 			Cost.NONE, false, () -> c.skipBuried, value -> {
 				c.skipBuried = value;
 				ShadowVolume.reset();
-			}));
+			}).withTest());
 		all.add(new ToggleSetting(ADVANCED, "Hide lights behind blocks",
 			"Shows a placed light only where the game's own light reaches. Stops lava glowing through the ground.",
-			Cost.NONE, false, () -> c.hideBehindBlocks, value -> c.hideBehindBlocks = value));
+			Cost.NONE, false, () -> c.hideBehindBlocks, value -> c.hideBehindBlocks = value).withTest());
 		all.add(new ToggleSetting(ADVANCED, "Join crowded lights",
 			"Turns lava lakes and walls of torches into a few strong lights instead of hundreds.",
-			Cost.NONE, false, () -> c.clusterLights, value -> c.clusterLights = value));
+			Cost.NONE, false, () -> c.clusterLights, value -> c.clusterLights = value).withTest());
 		all.add(new SliderSetting(ADVANCED, "Crowd size",
 			"Sets how many lights a 16 block chunk holds before they join.",
 			Cost.LOW, false, 4.0F, 32.0F, 1.0F, "", () -> c.clusterSize, value -> c.clusterSize = Math.round(value)));

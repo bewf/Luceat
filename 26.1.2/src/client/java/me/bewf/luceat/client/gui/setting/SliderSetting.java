@@ -12,6 +12,7 @@ public final class SliderSetting extends Setting {
 	private final DoubleSupplier getter;
 	private final Consumer<Float> setter;
 	private float testHigh;
+	private boolean alwaysTestable;
 
 	public SliderSetting(String section, String label, String help, Cost cost, boolean rebuildsShadows, float min, float max, float step, String unit, DoubleSupplier getter, Consumer<Float> setter) {
 		super(section, label, help, cost, rebuildsShadows);
@@ -21,6 +22,11 @@ public final class SliderSetting extends Setting {
 		this.unit = unit;
 		this.getter = getter;
 		this.setter = setter;
+	}
+
+	public SliderSetting withTest() {
+		this.alwaysTestable = true;
+		return this;
 	}
 
 	public float min() {
@@ -47,7 +53,7 @@ public final class SliderSetting extends Setting {
 
 	@Override
 	public boolean testable() {
-		return cost() != Cost.NONE;
+		return alwaysTestable || cost() != Cost.NONE;
 	}
 
 	@Override

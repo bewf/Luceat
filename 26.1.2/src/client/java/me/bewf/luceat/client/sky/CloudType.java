@@ -5,7 +5,7 @@ public enum CloudType {
 	CUMULUS("Cumulus", "Puffy clouds with gaps between them.", 0.36F, 62.0F, 18.0F, 1.0F, 1.0F, 0.0F, 0, 0.62F),
 	STRATUS("Stratus", "A low, flat sheet of cloud.", 0.0F, 14.0F, -22.0F, 0.85F, 0.88F, 0.6F, 0, 0.3F),
 	CIRRUS("Cirrus", "High, thin, wispy clouds.", 0.46F, 7.0F, 230.0F, 0.5F, 1.0F, 0.0F, 4, 0.25F),
-	OVERCAST("Overcast", "A thick grey ceiling with no gaps.", 0.0F, 26.0F, 12.0F, 1.0F, 0.78F, 0.85F, 0, 0.35F),
+	OVERCAST("Overcast", "A thick grey ceiling with a few gaps where light comes through.", 0.0F, 26.0F, 12.0F, 1.0F, 0.78F, 0.35F, 0, 0.35F),
 	STORM("Storm", "Heavy dark clouds.", 0.0F, 55.0F, 0.0F, 1.0F, 0.5F, 0.85F, 0, 0.5F),
 	ALTOCUMULUS("Altocumulus", "Patches of small rounded clouds with sky between them.", 0.5F, 16.0F, 120.0F, 0.8F, 0.97F, 0.0F, 1, 0.5F),
 	CIRROCUMULUS("Cirrocumulus", "High, thin rows of tiny ripples.", 0.3F, 6.0F, 260.0F, 0.7F, 1.0F, 0.0F, 2, 0.25F),

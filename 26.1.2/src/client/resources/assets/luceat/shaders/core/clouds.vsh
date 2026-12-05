@@ -29,7 +29,9 @@ void main() {
     keepFaces = texelFetch(CloudFaces, 0).r;
     cloudTint = CloudColor;
 
-    vec3 bob = inverse(ModelViewMat)[3].xyz;
+    mat4 unproject = inverse(ProjMat);
+    vec4 centre = unproject[2];
+    vec3 bob = abs(centre.w) > 1e-8 ? transpose(mat3(ModelViewMat)) * (centre.xyz / centre.w) : vec3(0.0);
     slabBase = CloudOffset.y - bob.y;
     camera = CloudCam.xz + bob.xz;
 
@@ -39,9 +41,12 @@ void main() {
         return;
     }
 
-    vec4 unprojected = inverse(ProjMat) * vec4(corners[gl_VertexID], 0.5, 1.0);
-    vec3 viewPoint = unprojected.xyz / unprojected.w;
-    viewPoint *= -0.2 / viewPoint.z;
+    vec4 nearHit = unproject * vec4(corners[gl_VertexID], 0.25, 1.0);
+    vec4 farHit = unproject * vec4(corners[gl_VertexID], 0.75, 1.0);
+    vec3 heading = farHit.xyz / farHit.w - nearHit.xyz / nearHit.w;
+    if (heading.z > 0.0) heading = -heading;
+    vec3 viewPoint = heading * (-0.2 / heading.z);
     rel = transpose(mat3(ModelViewMat)) * viewPoint;
-    gl_Position = ProjMat * vec4(viewPoint, 1.0);
+    vec4 clipPoint = ProjMat * vec4(viewPoint, 1.0);
+    gl_Position = vec4(corners[gl_VertexID], clipPoint.z / clipPoint.w, 1.0);
 }
