@@ -64,6 +64,19 @@ public final class TerrainShaderPatch {
 			    return vec2(u_LuceatCamBlock.xz & 4095) + pos.xz + u_LuceatCamFrac.xz;
 			}
 
+			uniform sampler2D @RIVER@;
+			uniform ivec2 @RIVERORIGIN@;
+
+			vec3 luceatRiverAt(vec3 pos) {
+			    vec2 rel = vec2(u_LuceatCamBlock.xz - @RIVERORIGIN@) + pos.xz + u_LuceatCamFrac.xz;
+			    vec2 uv = rel / @RIVERSPAN@;
+			    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+			        return vec3(0.0);
+			    }
+			    vec3 sampled = textureLod(@RIVER@, uv, 0.0).rgb;
+			    return vec3(sampled.rg * 2.0 - 1.0, sampled.b);
+			}
+
 			float luceatWaterCalm(vec3 pos) {
 			    return 1.0 - 0.7 * smoothstep(40.0, 160.0, length(pos));
 			}
@@ -91,7 +104,7 @@ public final class TerrainShaderPatch {
 			float luceatWaveLift(vec3 pos) {
 			    vec2 base = luceatWaterCoord(pos);
 			    float t = u_LuceatCamFrac.w;
-			    vec2 p = luceatWaveWarp(base, t);
+			    vec2 p = luceatWaveWarp(base, t) - luceatRiverAt(pos).xy * (t * 1.1);
 			    float h = 0.0;
 			    for (int i = 0; i < 3; i++) {
 			        vec3 w = LUCEAT_WAVE[i];
@@ -100,18 +113,18 @@ public final class TerrainShaderPatch {
 			    return h * luceatWaterCalm(pos) * u_LuceatBakeParams.w;
 			}
 
-			const vec2 LUCEAT_RIVER_FLOW = vec2(0.966, 0.259);
-
-			vec2 luceatWaveGrad(vec3 pos, float footprint, float river) {
+			vec2 luceatWaveGrad(vec3 pos, float footprint, vec3 river) {
 			    vec2 base = luceatWaterCoord(pos);
 			    float t = u_LuceatCamFrac.w;
-			    vec2 p = luceatWaveWarp(base, t) - LUCEAT_RIVER_FLOW * (t * 1.1 * river);
+			    float pull = length(river.xy);
+			    vec2 heading = pull > 0.001 ? river.xy / pull : vec2(1.0, 0.0);
+			    vec2 p = luceatWaveWarp(base, t) - river.xy * (t * 1.1);
 			    vec2 grad = vec2(0.0);
 			    for (int i = 0; i < 5; i++) {
 			        vec3 w = LUCEAT_WAVE[i];
 			        float fan = (float(i) - 2.0) * 0.16;
-			        vec2 current = vec2(LUCEAT_RIVER_FLOW.x * cos(fan) - LUCEAT_RIVER_FLOW.y * sin(fan), LUCEAT_RIVER_FLOW.x * sin(fan) + LUCEAT_RIVER_FLOW.y * cos(fan));
-			        vec2 dir = normalize(mix(LUCEAT_WAVE_DIR[i], current, river * 0.85));
+			        vec2 current = vec2(heading.x * cos(fan) - heading.y * sin(fan), heading.x * sin(fan) + heading.y * cos(fan));
+			        vec2 dir = normalize(mix(LUCEAT_WAVE_DIR[i], current, pull * 0.85));
 			        float keep = 1.0 - smoothstep(0.35, 0.9, w.x * footprint);
 			        grad -= dir * (w.y * luceatWaveGain(base, t, i) * w.x * sin(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t) * keep);
 			    }
@@ -149,16 +162,30 @@ public final class TerrainShaderPatch {
 
 			vec3 luceatWind(vec3 position, float skyLevel) {
 			    float strength = u_LuceatWind.x;
-			    if (strength <= 0.001 || dot(position, position) > 4096.0) {
+			    float distance = length(position);
+			    if (strength <= 0.001 || distance > 64.0 || ((_material_params >> 1u) & 3u) != 2u) {
 			        return vec3(0.0);
 			    }
+			    strength *= 1.0 - smoothstep(40.0, 64.0, distance);
 			    vec3 world = position + u_LuceatCamFrac.xyz;
-			    ivec3 low = u_LuceatCamBlock.xyz + ivec3(floor(world - vec3(0.0, 0.001, 0.0)));
-			    ivec3 cell = low;
-			    int code = int(luceatWindAt(low) + 0.5);
-			    if (code < 16) {
-			        cell = u_LuceatCamBlock.xyz + ivec3(floor(world + vec3(0.0, 0.001, 0.0)));
-			        code = cell == low ? 0 : int(luceatWindAt(cell) + 0.5);
+			    ivec3 lo = ivec3(floor(world - vec3(0.01)));
+			    ivec3 hi = ivec3(floor(world + vec3(0.01)));
+			    vec2 edge = abs(world.xz - round(world.xz));
+			    bool corner = edge.x < 0.01 && edge.y < 0.01;
+			    ivec3 cell = ivec3(0);
+			    int code = 0;
+			    for (int k = 0; k < 8; k++) {
+			        bvec3 up = bvec3((k & 1) != 0, (k & 2) != 0, (k & 4) != 0);
+			        if ((up.x && lo.x == hi.x) || (up.y && lo.y == hi.y) || (up.z && lo.z == hi.z)) {
+			            continue;
+			        }
+			        ivec3 pick = u_LuceatCamBlock.xyz + ivec3(up.x ? hi.x : lo.x, up.y ? hi.y : lo.y, up.z ? hi.z : lo.z);
+			        int found = int(luceatWindAt(pick) + 0.5);
+			        if (found >= 16 && ((found >> 4) == 8 || !corner)) {
+			            code = found;
+			            cell = pick;
+			            break;
+			        }
 			    }
 			    int kind = code >> 4;
 			    if (kind == 0 || kind > 8) {
@@ -171,14 +198,17 @@ public final class TerrainShaderPatch {
 			    reach = clamp(reach, 0.0, 6.0);
 			    float open = u_LuceatWind.y > 0.5 ? smoothstep(0.3, 0.8, skyLevel) : 1.0;
 			    vec2 field = vec2(u_LuceatCamBlock.xz & 4095) + world.xz;
-			    vec2 dir = u_LuceatWind.zw;
+			    float t = u_LuceatCamFrac.w;
+			    vec2 heading = u_LuceatWind.zw;
+			    vec2 turned = vec2(heading.x * -0.178 - heading.y * 0.984, heading.x * 0.984 - heading.y * 0.178);
+			    vec2 dir = normalize(mix(heading, turned, smoothstep(0.55, 0.75, luceatWaveNoise(field * 0.11 + t * 0.07 + 7.0))));
 			    vec2 side = vec2(-dir.y, dir.x);
+			    float surge = 1.0 + 0.3 * smoothstep(0.55, 0.9, luceatWaveNoise(field * 0.045 - t * 0.05 + 31.0));
 			    float along = dot(field, dir);
 			    float across = dot(field, side);
-			    float t = u_LuceatCamFrac.w;
 			    float front = sin(along * 0.05 - t * 0.85 + 0.9 * sin(across * 0.022));
 			    float gust = sin(along * 0.21 - t * 2.1 + across * 0.06);
-			    float push = 0.55 + 0.33 * front + 0.12 * kindData.w * gust;
+			    float push = (0.55 + 0.33 * front + 0.12 * kindData.w * gust) * surge;
 			    float flutter = 0.5 * sin(t * 3.1 + field.x * 1.7 + field.y * 1.3 + reach) + 0.5 * sin(t * 5.3 + field.y * 2.3 - field.x * 0.9);
 			    if (kind == 8) {
 			        float lean = 0.3 + 0.7 * push;
@@ -988,7 +1018,7 @@ public final class TerrainShaderPatch {
 
 			@WAVES@
 			float luceatWaterMask(float alpha, vec3 pos, vec3 normal, vec4 tint) {
-			    if (u_LuceatBakeParams.w <= 0.001 || alpha > 0.99 || alpha < 0.05) {
+			    if (((v_Material >> 1u) & 3u) != 1u || u_LuceatBakeParams.w <= 0.001 || alpha > 0.99 || alpha < 0.05) {
 			        return 0.0;
 			    }
 			    float shine = luceatShineAt(pos, normal, 0.25);
@@ -1001,18 +1031,6 @@ public final class TerrainShaderPatch {
 			vec4 luceatWaterBase(vec4 colour, vec3 pos) {
 			    float style = 1.0 - pow(1.0 - u_LuceatBakeParams.w, 6.0);
 			    return vec4(mix(colour.rgb, vec3(0.70, 0.80, 0.92), style), mix(colour.a, 0.62, style));
-			}
-
-			uniform sampler2D @RIVER@;
-			uniform ivec2 @RIVERORIGIN@;
-
-			float luceatRiverAt(vec3 pos) {
-			    vec2 rel = vec2(u_LuceatCamBlock.xz - @RIVERORIGIN@) + pos.xz + u_LuceatCamFrac.xz;
-			    vec2 uv = rel / @RIVERSPAN@;
-			    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
-			        return 0.0;
-			    }
-			    return texture(@RIVER@, uv).r;
 			}
 
 			vec4 luceatWaterGleam(vec3 pos, vec3 normal, vec4 baseColor) {
@@ -1413,7 +1431,10 @@ public final class TerrainShaderPatch {
 		String water = VERTEX_WATER.replace("@UBO@", BLOCK_DECL).replace("@WAVES@", WAVES)
 			.replace("@SHINE@", ShadowVolume.SHINE_SAMPLER).replace("@DIM@", Integer.toString(ShadowVolume.DIMENSION))
 			.replace("@BLOCK@", LightBuffer.BLOCK_NAME)
-			.replace("@LIGHTS@", Integer.toString(LightBuffer.MAX_LIGHTS));
+			.replace("@LIGHTS@", Integer.toString(LightBuffer.MAX_LIGHTS))
+			.replace("@RIVERSPAN@", RiverMap.SIZE * RiverMap.STEP + ".0")
+			.replace("@RIVER@", RiverMap.SAMPLER)
+			.replace("@RIVERORIGIN@", RiverMap.ORIGIN);
 		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;" + water);
 		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    position += luceatWind(position, _vert_tex_light_coord.y);\n    v_LuceatPos = position;");
 		return replaceOnce(patched, "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);", "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);\n    v_LuceatBase = _vert_color * texture(u_LightTex, vec2(0.0, _vert_tex_light_coord.y));");

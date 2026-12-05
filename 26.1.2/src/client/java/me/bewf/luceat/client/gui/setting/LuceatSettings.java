@@ -167,11 +167,10 @@ public final class LuceatSettings {
 			Cost.MEDIUM, false, me.bewf.luceat.client.sky.CloudQuality.values(), new String[]{"Low", "Medium", "High"}, () -> c.cloudQuality, value -> c.cloudQuality = value)
 			.withNotes("Fewest samples and no fine detail, so it looks grainy. Best for integrated graphics.", "A balance of speed and detail.", "The most samples for the cleanest, most detailed clouds.")
 			.visibleWhen(() -> c.luceatClouds));
-		all.add(new CardSetting<>(SKY, "Cloud mode",
+		all.add(new ChoiceSetting<>(SKY, "Cloud mode",
 			"Sets what decides which kind of cloud is drawn.",
-			CloudMode.values(), new String[]{"Real world", "In game", "Pick your own"},
-			new String[]{CloudMode.REAL_WORLD.note() + " Fetched from Open-Meteo every ten minutes.", CloudMode.IN_GAME.note() + " Clear weather gives cumulus, rain gives nimbostratus, thunder gives storm.", CloudMode.CUSTOM.note()},
-			() -> c.cloudMode, value -> c.cloudMode = value)
+			Cost.NONE, false, CloudMode.values(), new String[]{"Real world", "In game", "Pick your own"}, () -> c.cloudMode, value -> c.cloudMode = value)
+			.withNotes(CloudMode.REAL_WORLD.note() + " Fetched from Open-Meteo every ten minutes.", CloudMode.IN_GAME.note() + " Clear weather gives cumulus, rain gives nimbostratus, thunder gives storm.", CloudMode.CUSTOM.note())
 			.visibleWhen(() -> c.luceatClouds));
 		all.add(new CardSetting<>(SKY, "Cloud type",
 			"Sets which kind of cloud is drawn.",
