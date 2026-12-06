@@ -3,6 +3,7 @@ package me.bewf.luceat.client.gui.setting;
 import java.util.ArrayList;
 import java.util.List;
 
+import me.bewf.luceat.client.config.AntiAliasing;
 import me.bewf.luceat.client.config.BloomLevel;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.config.ShaderPackMode;
@@ -105,6 +106,11 @@ public final class LuceatSettings {
 			"Adds a soft glow around bright things such as the sun, lanterns and glowstone.",
 			Cost.LOW, false, BloomLevel.values(), new String[]{"Off", "Low", "Medium", "High"}, () -> c.bloom, value -> c.bloom = value)
 			.withNotes("No glow.", "A faint glow around the brightest things.", "A clear glow around bright things.", "A wide, strong glow."));
+
+		all.add(new ChoiceSetting<>(LIGHTING, "Anti-aliasing",
+			"Smooths jagged edges and the shimmer on distant trees, grass and fences.",
+			Cost.LOW, false, AntiAliasing.values(), new String[]{"Off", "Fast", "Smooth"}, () -> c.antiAliasing, value -> c.antiAliasing = value)
+			.withNotes("Edges stay as they are.", "Smooths edges over a few frames. Fast movement can look a little soft.", "Cleaner edges and a touch of sharpening. Costs a bit more."));
 
 		all.add(new ToggleSetting(SHADOWS, "Sun shadows",
 			"Lets trees, roofs and cliffs cast sun shadows on the ground near you.",
@@ -373,6 +379,7 @@ public final class LuceatSettings {
 			{"Glow on enchanted items", "Enchant Glow", "Enchanted items in your hand give off a faint purple glow."},
 			{"Clouds", "Clouds", "Draws fancy clouds with thick centres and soft edges. Fast clouds are not changed."},
 			{"Bloom", "Bloom", "A soft glow around bright things like lanterns."},
+			{"Anti-aliasing", "Anti-Aliasing", "Smooths jagged edges and shimmer on trees, grass and fences."},
 			{"Sun shadows", "Sun Shadows", "Blocks cast sun shadows on the ground near you."},
 			{"Entity shadows", "Entity Shadows", "Players and mobs cast sun shadows shaped like their bodies. Needs Sun shadows."},
 			{"Sun shadow strength", "Sun Shadow Darkness", "How dark sun shadows are."},

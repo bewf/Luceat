@@ -3,6 +3,7 @@ package me.bewf.luceat.client.mixin;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 
 import me.bewf.luceat.client.shader.BloomPass;
+import me.bewf.luceat.client.shader.TaaPass;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -22,6 +23,7 @@ public abstract class GameRendererBloomMixin {
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/fog/FogRenderer;endFrame()V"), require = 0)
 	private void luceat$bloom(CallbackInfo info) {
+		TaaPass.run(Minecraft.getInstance());
 		BloomPass.run(Minecraft.getInstance(), this.resourcePool);
 	}
 }

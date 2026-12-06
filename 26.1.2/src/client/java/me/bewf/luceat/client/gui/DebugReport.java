@@ -125,6 +125,7 @@ public final class DebugReport {
 		out.append("\nSettings\npreset: ").append(config.preset).append('\n');
 		out.append("baked lights: ").append(config.bakedLights).append(", baked: ").append(LightVolume.baked()).append(", busy: ").append(LightVolume.busy()).append('\n');
 		out.append("shadows: ").append(config.shadows).append(", lights with shadows: ").append(config.shadowedLights).append(", shadow method: ").append(config.placedShadows).append(", stored volumes: ").append(ShadowCache.readySlots()).append('/').append(ShadowCache.SLOTS).append('\n');
+		out.append("anti-aliasing: ").append(config.antiAliasing).append(", running: ").append(me.bewf.luceat.client.shader.TaaPass.active()).append('\n');
 		out.append("bloom: ").append(config.bloom).append(", running: ").append(BloomPass.active()).append('\n');
 		out.append("max lights: ").append(config.maxLights).append(", max brightness: ").append(config.maxBrightness).append('\n');
 		return out.toString();

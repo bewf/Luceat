@@ -80,6 +80,7 @@ public final class LuceatConfig {
 	public ShadowQuality placedShadows = ShadowQuality.FAST;
 	public boolean glassTint = true;
 	public BloomLevel bloom = BloomLevel.OFF;
+	public AntiAliasing antiAliasing = AntiAliasing.OFF;
 	public boolean luceatClouds = true;
 	public boolean cloudWake = true;
 	public boolean cloudWeather = true;
@@ -242,6 +243,9 @@ public final class LuceatConfig {
 		}
 		if (bloom == null) {
 			bloom = BloomLevel.OFF;
+		}
+		if (antiAliasing == null) {
+			antiAliasing = AntiAliasing.OFF;
 		}
 		groundFog = Math.max(0.0F, Math.min(groundFog, 1.0F));
 		if (streamerMode == null) {

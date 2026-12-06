@@ -12,6 +12,7 @@
     "EntityShadowCircleMixin",
     "FontTextureMixin",
     "GameRendererBloomMixin",
+    "GameRendererTaaMixin",
     "GlyphRenderStateMixin",
     "ItemInHandRendererMixin",
     "ItemModelResolverMixin",
