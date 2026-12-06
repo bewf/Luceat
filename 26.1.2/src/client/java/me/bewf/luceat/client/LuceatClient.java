@@ -37,6 +37,7 @@ public class LuceatClient implements ClientModInitializer {
 			UpdateChecker.tick(client);
 			me.bewf.luceat.client.extras.Sparkle.meetOwner(client);
 			me.bewf.luceat.client.gui.presets.PresetFilmstrips.warmUp();
+			me.bewf.luceat.client.light.EndPortalSparks.tick(client);
 		});
 		UpdateChecker.check();
 		me.bewf.luceat.client.extras.Sparkle.startNameLookup();

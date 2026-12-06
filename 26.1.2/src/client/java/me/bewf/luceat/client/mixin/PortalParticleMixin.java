@@ -33,6 +33,10 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 	@Unique
 	private boolean luceat$mote;
 	@Unique
+	private boolean luceat$spark;
+	@Unique
+	private float luceat$phase;
+	@Unique
 	private boolean luceat$normalZ;
 	@Unique
 	private double luceat$plane;
@@ -56,6 +60,10 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 			return;
 		}
 		BlockState state = this.level.getBlockState(BlockPos.containing(this.x, this.y, this.z));
+		if (state.is(Blocks.END_PORTAL)) {
+			this.luceat$asSpark();
+			return;
+		}
 		if (!state.is(Blocks.NETHER_PORTAL)) {
 			return;
 		}
@@ -80,8 +88,45 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 		this.luceat$mote = true;
 	}
 
+	@Unique
+	private void luceat$asSpark() {
+		this.luceat$sx = this.x;
+		this.luceat$sz = this.z;
+		this.luceat$sy = Math.floor(this.y) + 0.75;
+		this.luceat$phase = this.random.nextFloat() * 6.2832F;
+		AbstractTexture found = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
+		if (found instanceof TextureAtlas atlas) {
+			this.setSprite(atlas.getSprite(LUCEAT_MOTE));
+		}
+		float shade = this.random.nextFloat();
+		this.rCol = 0.62F + 0.3F * shade;
+		this.gCol = 0.92F + 0.08F * shade;
+		this.bCol = 0.88F + 0.12F * (1.0F - shade);
+		this.quadSize *= 0.5F + 0.5F * this.random.nextFloat();
+		this.lifetime = 50 + this.random.nextInt(50);
+		this.alpha = 0.0F;
+		this.luceat$spark = true;
+	}
+
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true, require = 0)
 	private void luceat$flowIn(CallbackInfo info) {
+		if (this.luceat$spark) {
+			info.cancel();
+			this.xo = this.x;
+			this.yo = this.y;
+			this.zo = this.z;
+			if (this.age++ >= this.lifetime) {
+				this.remove();
+				return;
+			}
+			double u = (double) this.age / (double) this.lifetime;
+			double sway = 0.12 * Math.sin(this.age * 0.11 + this.luceat$phase);
+			this.x = this.luceat$sx + sway;
+			this.z = this.luceat$sz + 0.12 * Math.cos(this.age * 0.09 + this.luceat$phase * 1.7);
+			this.y = this.luceat$sy + 0.05 + 1.9 * u * (0.55 + 0.45 * u);
+			this.alpha = (float) (Math.sin(Math.PI * u) * 0.9);
+			return;
+		}
 		if (!this.luceat$mote) {
 			return;
 		}
@@ -117,14 +162,14 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 
 	@Inject(method = "getLightCoords", at = @At("RETURN"), cancellable = true, require = 0)
 	private void luceat$glow(float partial, CallbackInfoReturnable<Integer> info) {
-		if (this.luceat$mote) {
+		if (this.luceat$mote || this.luceat$spark) {
 			info.setReturnValue(15728880);
 		}
 	}
 
 	@Inject(method = "getQuadSize", at = @At("RETURN"), cancellable = true, require = 0)
 	private void luceat$steadySize(float partial, CallbackInfoReturnable<Float> info) {
-		if (this.luceat$mote) {
+		if (this.luceat$mote || this.luceat$spark) {
 			info.setReturnValue(this.quadSize);
 		}
 	}
