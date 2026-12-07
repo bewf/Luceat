@@ -16,8 +16,8 @@ import net.minecraft.world.phys.Vec3;
 public final class EndPortalSparks {
 	private static final int CHUNK_REACH = 2;
 	private static final double RANGE = 28.0;
-	private static final int PER_TICK = 8;
-	private static final float CHANCE = 0.1F;
+	private static final int PER_TICK = 3;
+	private static final float CHANCE = 0.04F;
 
 	private EndPortalSparks() {
 	}
