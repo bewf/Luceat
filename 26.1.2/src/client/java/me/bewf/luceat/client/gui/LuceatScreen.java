@@ -26,6 +26,9 @@ import me.bewf.luceat.client.gui.preview.SceneSpec;
 import me.bewf.luceat.client.gui.preview.Scenes;
 import me.bewf.luceat.client.gui.setting.CardSetting;
 import me.bewf.luceat.client.gui.setting.ChoiceSetting;
+import me.bewf.luceat.client.gui.setting.LocationSetting;
+import me.bewf.luceat.client.privacy.Streamer;
+import me.bewf.luceat.client.sky.GeoSearch;
 import me.bewf.luceat.client.gui.setting.NoteSetting;
 import me.bewf.luceat.client.gui.setting.Cost;
 import me.bewf.luceat.client.gui.setting.LuceatSettings;
@@ -123,6 +126,7 @@ public final class LuceatScreen extends Screen {
 	private boolean pickerShown;
 	private final PerfTest perf = new PerfTest();
 	private final TextInput search = new TextInput(32);
+	private int[] locationRect;
 	private String blockHitsQuery = "";
 	private int blockHitsCount;
 	private final List<String> undo = new ArrayList<>();
@@ -429,7 +433,11 @@ public final class LuceatScreen extends Screen {
 			int imageLeft = Math.round(previewX0 + (contentX0 - previewX0) * grow);
 			panel.place(imageLeft, bodyTop, previewX1 - imageLeft, bodyBottom - bodyTop);
 		}
-		int sig = Objects.hash(LuceatConfig.get().asJson().hashCode(), section, search.text(), search.focused(), Math.round(scroll), dragging != null, perf.running(), perf.running() ? perf.progress() : 0, undo.size(), redo.size(),
+		LocationSetting where = location();
+		if (where != null) {
+			where.tick();
+		}
+		int sig = Objects.hash(LuceatConfig.get().asJson().hashCode(), section, search.text(), search.focused(), where == null ? 0 : where.version(), where != null && where.input().focused(), Math.round(scroll), dragging != null, perf.running(), perf.running() ? perf.progress() : 0, undo.size(), redo.size(),
 			flash != null && System.currentTimeMillis() < flashUntil, previewPage() ? panel.overlayHash() : 0, dropdownScroll, copiedNote != null && System.currentTimeMillis() < copiedUntil, LuceatConfig.get().enabled, perf.note(), fullView);
 		if (sig != contentSig) {
 			contentSig = sig;
@@ -450,6 +458,12 @@ public final class LuceatScreen extends Screen {
 			content.showAllText();
 		}
 		content.draw(graphics);
+		LocationSetting place = location();
+		if (place != null && locationRect != null && settingsPage() && !fullView) {
+			graphics.enableScissor(panelX0, contentTop(), panelX1, areaBottom());
+			place.input().drawGlass(graphics, this.font, locationRect[0] + 6, locationRect[1], locationRect[2] - 4, locationRect[3], "Toronto, Ontario  or  M5V 2T6");
+			graphics.disableScissor();
+		}
 		if (aboutVisible && generalPage()) {
 			drawAboutLogo(graphics);
 		}
@@ -1085,6 +1099,7 @@ public final class LuceatScreen extends Screen {
 	}
 
 	private void drawSettings(Surface s) {
+		locationRect = null;
 		List<Object> rows = items();
 		String title = searching() ? "Search results" : section;
 		int top = areaTop();
@@ -1283,6 +1298,111 @@ public final class LuceatScreen extends Screen {
 		return Glass.fit(this.chrome, BODY, setting.label(), Math.max(36, limit));
 	}
 
+	private LocationSetting location() {
+		for (Setting setting : settings) {
+			if (setting instanceof LocationSetting place) {
+				return place;
+			}
+		}
+		return null;
+	}
+
+	private int[] locationWidths() {
+		return new int[]{Texts.width(BODY, "Real life location") + 24, Texts.width(BODY, "Search a place") + 24};
+	}
+
+	private void drawLocation(Surface s, LocationSetting place, int y, int hitTop, int areaBottom) {
+		String id = place.id();
+		String[] names = {"Real life location", "Search a place"};
+		int[] widths = locationWidths();
+		int top = y + 21;
+		Glass.field(s, listLeft, top, listLeft + widths[0] + widths[1], top + 20, 0.0F);
+		boolean automatic = place.automatic();
+		int at = listLeft;
+		for (int i = 0; i < 2; i++) {
+			boolean active = (i == 0) == automatic;
+			String key = "lc:" + id + i;
+			float over = hoverOf(key);
+			if (active) {
+				Paint.round(s, at + 2, top + 2, at + widths[i] - 2, top + 18, 7, Paint.argb(74, 160, 130, 255));
+			} else if (over > 0.01F) {
+				Paint.round(s, at + 2, top + 2, at + widths[i] - 2, top + 18, 7, Paint.argb(Math.round(30 * over), 205, 187, 255));
+			}
+			Glass.centred(s, BODY, names[i], at + widths[i] / 2, top + 6, fade(active ? Glass.TEXT : Paint.mix(Glass.MUTED, Glass.TEXT, over), top + 6));
+			clampedHit(at, top, at + widths[i], top + 20, key, place, hitTop, areaBottom);
+			at += widths[i];
+		}
+		if (!place.expanded()) {
+			return;
+		}
+		int fy = y + LocationSetting.BASE + 2;
+		Glass.field(s, listLeft, fy, listRight, fy + LocationSetting.FIELD, 0.0F);
+		if (place.input().focused()) {
+			Paint.outline(s, listLeft, fy, listRight, fy + LocationSetting.FIELD, 8, Paint.argb(150, 205, 187, 255));
+		}
+		locationRect = new int[]{listLeft, fy, listRight, fy + LocationSetting.FIELD};
+		clampedHit(listLeft, fy, listRight, fy + LocationSetting.FIELD, "lf:" + id, place, hitTop, areaBottom);
+		int ry = fy + LocationSetting.FIELD + 4;
+		List<GeoSearch.Place> shown = place.results();
+		if (shown.isEmpty()) {
+			boolean current = place.hasPlace() && place.input().text().isEmpty();
+			String line = current ? (Streamer.active() ? Streamer.HIDDEN_TEXT : "Using " + place.placeName()) : place.message();
+			s.text(BODY, Glass.fit(this.chrome, BODY, line, listRight - listLeft - 12), listLeft + 6, ry + 6, fade(current ? Glass.TEXT : Glass.MUTED, ry + 6));
+			return;
+		}
+		for (int i = 0; i < shown.size(); i++) {
+			GeoSearch.Place found = shown.get(i);
+			String key = "lr:" + id + i;
+			float over = hoverOf(key);
+			int y0 = ry + i * LocationSetting.ITEM;
+			boolean current = place.hasPlace() && found.label().equals(place.placeName());
+			if (current) {
+				Paint.round(s, listLeft, y0, listRight, y0 + LocationSetting.ITEM - 2, 8, Paint.argb(46, 160, 130, 255));
+			} else if (over > 0.01F) {
+				Paint.round(s, listLeft, y0, listRight, y0 + LocationSetting.ITEM - 2, 8, Paint.argb(Math.round(26 * over), 205, 187, 255));
+			}
+			s.text(BODY, Glass.fit(this.chrome, BODY, found.label(), listRight - listLeft - 16), listLeft + 8, y0 + 6, fade(current ? Glass.TEXT : Paint.mix(Glass.SOFT, Glass.TEXT, over), y0 + 6));
+			clampedHit(listLeft, y0, listRight, y0 + LocationSetting.ITEM - 2, key, place, hitTop, areaBottom);
+		}
+	}
+
+	private void clickLocation(LocationSetting place, int y, double mx, double my) {
+		int[] widths = locationWidths();
+		int top = y + 21;
+		if (LuceatLook.inside(mx, my, listLeft, top, listLeft + widths[0], top + 20)) {
+			pushUndo();
+			place.selectReal();
+			applyChanged(place);
+			flushRebuild();
+			return;
+		}
+		if (LuceatLook.inside(mx, my, listLeft + widths[0], top, listLeft + widths[0] + widths[1], top + 20)) {
+			place.selectSearch();
+			return;
+		}
+		if (!place.expanded()) {
+			return;
+		}
+		int fy = y + LocationSetting.BASE + 2;
+		if (LuceatLook.inside(mx, my, listLeft, fy, listRight, fy + LocationSetting.FIELD)) {
+			place.input().mouseClicked(mx, my);
+			place.input().focus(true);
+			return;
+		}
+		int ry = fy + LocationSetting.FIELD + 4;
+		List<GeoSearch.Place> shown = place.results();
+		for (int i = 0; i < shown.size(); i++) {
+			int y0 = ry + i * LocationSetting.ITEM;
+			if (LuceatLook.inside(mx, my, listLeft, y0, listRight, y0 + LocationSetting.ITEM - 2)) {
+				pushUndo();
+				place.pick(shown.get(i));
+				applyChanged(place);
+				flushRebuild();
+				return;
+			}
+		}
+	}
+
 	private void drawRow(Surface s, Setting setting, int y, int height, int hitTop, int areaBottom, boolean first) {
 		String id = setting.id();
 		String rowKey = "row:" + id;
@@ -1293,7 +1413,7 @@ public final class LuceatScreen extends Screen {
 		float lit = Math.max(hoverAny, id.equals(lastRowId) ? 0.55F : 0.0F);
 		int vy0 = Math.max(y, hitTop);
 		int vy1 = Math.min(y + height, areaBottom);
-		if (lit > 0.01F || flashing) {
+		if ((lit > 0.01F && !(setting instanceof LocationSetting)) || flashing) {
 			int a = Math.round(20 * lit);
 			if (flashing) {
 				a = Math.max(a, 60);
@@ -1352,18 +1472,22 @@ public final class LuceatScreen extends Screen {
 			clampedHit(trackLeft() - 10, cy - 10, trackRight(sl) + 10, cy + 10, "sl:" + id, setting, hitTop, areaBottom);
 		} else if (setting instanceof NoteSetting note) {
 			String link = note.linkText();
-			int linkWidth = link.isEmpty() ? 0 : Texts.width(BODY, link) + 6;
-			String shown = Glass.fit(this.chrome, BODY, note.valueText(), listRight - listLeft - linkWidth);
-			s.text(BODY, shown, listLeft, cy - 4, fade(Glass.SOFT, cy - 4));
+			int linkWidth = link.isEmpty() ? 0 : Texts.width(BODY, link) + 12;
+			int room = listRight - listLeft - s.width(BODY, label) - 24 - linkWidth;
+			String shown = Glass.fit(this.chrome, BODY, note.valueText(), Math.max(40, room));
+			int vx = listRight - linkWidth - s.width(BODY, shown);
+			s.text(BODY, shown, vx, ty, fade(Glass.SOFT, ty));
 			if (!link.isEmpty()) {
-				int lx = listLeft + s.width(BODY, shown) + 6;
 				int lw = s.width(BODY, link);
+				int lx = listRight - lw;
 				float over = hoverOf("nl:" + id);
 				int linkColour = Paint.mix(Paint.argb(255, 205, 187, 255), 0xFFFFFFFF, over * 0.5F);
-				s.text(BODY, link, lx, cy - 4, fade(linkColour, cy - 4));
-				Paint.round(s, lx, cy + 7, lx + lw, cy + 8, 1, fade(Paint.alpha(linkColour, 0.35F + 0.5F * over), cy + 7));
-				clampedHit(lx - 3, cy - 9, lx + lw + 3, cy + 9, "nl:" + id, setting, hitTop, areaBottom);
+				s.text(BODY, link, lx, ty, fade(linkColour, ty));
+				Paint.round(s, lx, ty + 11, lx + lw, ty + 12, 1, fade(Paint.alpha(linkColour, 0.35F + 0.5F * over), ty + 11));
+				clampedHit(lx - 3, ty - 3, lx + lw + 3, ty + 15, "nl:" + id, setting, hitTop, areaBottom);
 			}
+		} else if (setting instanceof LocationSetting place) {
+			drawLocation(s, place, y, hitTop, areaBottom);
 		} else if (setting instanceof CardSetting<?> card) {
 			drawCards(s, card, y, hitTop, areaBottom);
 		} else if (setting instanceof ChoiceSetting<?> choice) {
@@ -1816,6 +1940,10 @@ public final class LuceatScreen extends Screen {
 			return true;
 		}
 		search.focus(false);
+		LocationSetting typing = location();
+		if (typing != null) {
+			typing.input().focus(false);
+		}
 		if (descOn && descRect != null && mx >= descRect[0] && mx < descRect[2] && my >= descRect[1] && my < descRect[3]) {
 			return true;
 		}
@@ -1968,15 +2096,16 @@ public final class LuceatScreen extends Screen {
 		} else if (setting instanceof NoteSetting note) {
 			String link = note.linkText();
 			if (!link.isEmpty()) {
-				int linkWidth = Texts.width(BODY, link) + 6;
-				String shown = Glass.fit(this.chrome, BODY, note.valueText(), listRight - listLeft - linkWidth);
-				int lx = listLeft + Texts.width(BODY, shown) + 6;
-				if (LuceatLook.inside(mx, my, lx - 3, cy - 9, lx + Texts.width(BODY, link) + 3, cy + 9)) {
+				int lw = Texts.width(BODY, link);
+				int lx = listRight - lw;
+				if (LuceatLook.inside(mx, my, lx - 3, y + 6, lx + lw + 3, y + 24)) {
 					pushUndo();
 					note.runLink();
 					flushRebuild();
 				}
 			}
+		} else if (setting instanceof LocationSetting place) {
+			clickLocation(place, y, mx, my);
 		} else if (setting instanceof ChoiceSetting<?> choice) {
 			if (onTest) {
 				perf.start(setting);
@@ -2016,6 +2145,10 @@ public final class LuceatScreen extends Screen {
 		if (search.mouseDragged(fit.toUnits(event.x()))) {
 			return true;
 		}
+		LocationSetting dragged = location();
+		if (dragged != null && dragged.input().mouseDragged(fit.toUnits(event.x()))) {
+			return true;
+		}
 		if (BLOCKS.equals(section) && blocks.mouseDragged(fit.toUnits(event.x()), fit.toUnits(event.y()))) {
 			return true;
 		}
@@ -2041,7 +2174,8 @@ public final class LuceatScreen extends Screen {
 		dragging = null;
 		dragBefore = null;
 		flushRebuild();
-		boolean searchUp = search.mouseReleased();
+		LocationSetting released = location();
+		boolean searchUp = search.mouseReleased() | (released != null && released.input().mouseReleased());
 		boolean blockUp = BLOCKS.equals(section) && blocks.mouseReleased();
 		boolean panelUp = panel != null && panel.mouseReleased();
 		return was || wasBar || searchUp || blockUp || panelUp || super.mouseReleased(event);
@@ -2080,6 +2214,10 @@ public final class LuceatScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		dirty = true;
+		LocationSetting typing = location();
+		if (typing != null && typing.input().focused() && typing.input().charTyped(event)) {
+			return true;
+		}
 		if (BLOCKS.equals(section) && !search.focused()) {
 			return blocks.charTyped(event) || super.charTyped(event);
 		}
@@ -2099,6 +2237,22 @@ public final class LuceatScreen extends Screen {
 		dirty = true;
 		if (BLOCKS.equals(section) && !search.focused() && blocks.typing()) {
 			if (blocks.keyPressed(event)) {
+				return true;
+			}
+		}
+		LocationSetting typing = location();
+		if (typing != null && typing.input().focused()) {
+			if (event.isEscape()) {
+				typing.input().focus(false);
+				return true;
+			}
+			if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+				typing.pickFirst();
+				applyChanged(typing);
+				flushRebuild();
+				return true;
+			}
+			if (typing.input().keyPressed(event)) {
 				return true;
 			}
 		}

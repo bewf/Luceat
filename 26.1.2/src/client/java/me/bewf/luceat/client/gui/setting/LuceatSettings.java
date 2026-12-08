@@ -14,7 +14,6 @@ import me.bewf.luceat.client.light.PlacedLights;
 import me.bewf.luceat.client.shadow.ShadowVolume;
 import me.bewf.luceat.client.sky.CloudMode;
 import me.bewf.luceat.client.privacy.Streamer;
-import me.bewf.luceat.client.sky.CloudPlace;
 import me.bewf.luceat.client.sky.CloudType;
 import me.bewf.luceat.client.sky.RealWeather;
 
@@ -184,16 +183,8 @@ public final class LuceatSettings {
 			new String[]{CloudType.FEW.note(), CloudType.CUMULUS.note(), CloudType.STRATUS.note(), CloudType.CIRRUS.note(), CloudType.OVERCAST.note(), CloudType.STORM.note(), CloudType.ALTOCUMULUS.note(), CloudType.CIRROCUMULUS.note(), CloudType.NIMBOSTRATUS.note(), CloudType.CUMULONIMBUS.note()},
 			() -> c.cloudType, value -> c.cloudType = value)
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.CUSTOM));
-		all.add(new ChoiceSetting<>(SKY, "Weather location",
-			"Sets where the real weather is taken from. Search a place by name, region, country or postal code. To change the place, switch back to Real life location and pick Search a place again.",
-			Cost.NONE, false, CloudPlace.values(), new String[]{"Real life location", "Search a place"}, () -> c.cloudAutoLocation ? CloudPlace.AUTOMATIC : CloudPlace.MANUAL, value -> {
-				c.cloudAutoLocation = value == CloudPlace.AUTOMATIC;
-				if (value == CloudPlace.MANUAL) {
-					net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-					minecraft.setScreen(new me.bewf.luceat.client.gui.LocationPicker(minecraft.screen));
-				}
-			})
-			.withNotes("Finds your approximate location from your IP address, once per session. Nothing else is sent.", "Opens a search box. Only the place you pick is used.")
+		all.add(new LocationSetting(SKY, "Weather location",
+			"Sets where the real weather is taken from. Real life location uses your approximate location from your IP address, once per session. Search a place lets you look up a city, region, country or postal code; only the place you pick is used.", c)
 			.visibleWhen(() -> c.luceatClouds && c.cloudMode == CloudMode.REAL_WORLD));
 		all.add(new NoteSetting(SKY, "Location",
 			"The place the weather is taken from.", () -> Streamer.active() ? Streamer.HIDDEN_TEXT : RealWeather.place().isEmpty() ? "Not loaded yet." : RealWeather.place())
