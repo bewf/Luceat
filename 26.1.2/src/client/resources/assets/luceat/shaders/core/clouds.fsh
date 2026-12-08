@@ -9,6 +9,7 @@ layout(std140) uniform LuceatCloud {
     vec4 CloudSun;
     vec4 CloudCam;
     vec4 CloudMisc;
+    vec4 CloudRain;
 };
 
 uniform sampler2D LuceatNoise;
@@ -62,12 +63,17 @@ const float SIGMA = 0.12;
 const float EDGE = mix(0.3, 0.55, LUCEAT_FLAT);
 const float RANGE = 3600.0;
 const float SOFTEN = LUCEAT_FORM == 3 ? 0.55 : 1.0;
+const float CURTAIN = 110.0;
 const float HAZE = mix(2400.0, 650.0, LUCEAT_FLAT);
 
 out vec4 fragColor;
 
+float footprint = 0.0;
+float curtain = 0.0;
+
 vec4 tex(vec2 xz, float n) {
-    return texture(LuceatNoise, xz * (n / 720.0));
+    vec4 raw = texture(LuceatNoise, xz * (n / 720.0));
+    return mix(raw, vec4(0.46, 0.51, 0.52, 0.50), smoothstep(1.5, 5.0, footprint * n * 0.7111));
 }
 
 float coverage(vec2 xz) {
@@ -122,14 +128,22 @@ float lite(vec2 xz, float height, Column k) {
     return amount * smoothstep(-0.1, 0.15, h) * (1.0 - smoothstep(0.7, 1.4, h));
 }
 
-float density(vec2 xz, float height, Column k, int lod, float soft) {
+float density(vec2 xz, float height, Column k, float wide, float fine, float soft) {
     float amount = k.amount;
 #if LUCEAT_FORM == 3
     float relative = (height - k.base) / max(k.top - k.base, 1.0);
     float lowered = cutoff() - 0.24 * smoothstep(0.62, 0.9, relative);
     amount = smoothstep(lowered, lowered + EDGE, k.cover);
 #endif
-    if (amount <= 0.0 || height < k.base || height > k.top) {
+    if (height < k.base) {
+        float below = k.base - height;
+        if (curtain <= 0.0 || below > CURTAIN || amount <= 0.0) {
+            return 0.0;
+        }
+        float streak = 0.55 + 0.9 * tex(xz, 6.0).a;
+        return curtain * smoothstep(0.05, 0.4, amount) * (1.0 - smoothstep(0.25 * CURTAIN, CURTAIN, below)) * smoothstep(0.0, 6.0, below) * streak * 0.5;
+    }
+    if (amount <= 0.0 || height > k.top) {
         return 0.0;
     }
     float h = (height - k.base) / max(k.top - k.base, 1.0);
@@ -143,15 +157,10 @@ float density(vec2 xz, float height, Column k, int lod, float soft) {
     }
     vec2 s = xz + vec2(height * 0.8, height * 0.5);
     float billow = 0.6 * tex(s, 2.0).g;
-    if (lod < 2) {
-        billow += 0.4 * tex(s + vec2(53.0, 17.0), 2.0).b;
-    } else {
-        billow += 0.4 * 0.5;
-    }
+    billow += 0.4 * (wide > 0.0 ? mix(0.5, tex(s + vec2(53.0, 17.0), 2.0).b, wide) : 0.5);
     d -= (1.0 - billow) * LUCEAT_ERODE * (0.45 + 0.55 * h) * (1.0 - LUCEAT_FLAT * 0.5) * soft;
-    if (lod == 0 && LUCEAT_DETAIL == 1) {
-        float fine = tex(s + vec2(7.0, 29.0), 1.0).a;
-        d -= (1.0 - fine) * 0.42 * LUCEAT_ERODE * soft;
+    if (LUCEAT_DETAIL == 1 && fine > 0.0) {
+        d -= (1.0 - tex(s + vec2(7.0, 29.0), 1.0).a) * 0.42 * LUCEAT_ERODE * soft * fine;
     }
     return clamp(d * 2.3, 0.0, 1.0);
 }
@@ -174,6 +183,7 @@ float wake(inout vec3 p, vec3 axis, float speed, float amount, float time) {
     float angle = core * 1.3 * sin(along * 0.07 - time * 2.2);
     vec3 turn = cross(axis, side / away);
     p += (side / away) * (core * radius * 0.9) + turn * (sin(angle) * radius * 0.8);
+    p.y -= core * radius * (0.55 * axis.y + 0.45 * sin(along * 0.05 - time * 1.7));
     return core;
 }
 
@@ -184,7 +194,9 @@ void main() {
     vec3 dir = normalize(rel);
     float base = slabBase + LUCEAT_LIFT;
     float invY = abs(dir.y) > 0.0005 ? 1.0 / dir.y : (dir.y >= 0.0 ? 2000.0 : -2000.0);
-    float tLow = base * invY;
+    float aboveSlab = smoothstep(0.0, 24.0, -(base + SLAB));
+    curtain = CloudRain.x * aboveSlab;
+    float tLow = (curtain > 0.0 ? base - CURTAIN : base) * invY;
     float tHigh = (base + SLAB) * invY;
     float tMin = max(min(tLow, tHigh), 0.0);
     float tMax = max(tLow, tHigh);
@@ -212,7 +224,7 @@ void main() {
     vec3 lit = cloudTint.rgb * 1.08 * mix(vec3(1.0), vec3(1.3, 0.8, 0.5), warm * 0.85) * silver;
     vec3 shade = mix(cloudTint.rgb, FogColor.rgb, 0.25) * 0.8 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
 
-    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + CloudCam.y);
     float span = tMax - tMin;
     float budget = float(LUCEAT_STEPS) * clamp(SLAB / 70.0, 1.0, 1.6) * mix(1.0, 0.5, smoothstep(300.0, 2400.0, tMin));
     int steps = int(clamp(span / 9.0, 4.0, budget));
@@ -228,7 +240,9 @@ void main() {
         float t = tMin + span * pow(u, 1.7);
         float stride = min(span * 1.7 * pow(u, 0.7) / float(steps), 18.0 + t * 0.02) + 0.25;
         float measure = max(t * pixel, stride * 0.6);
-        int lod = measure < 2.5 ? 0 : (measure < 9.0 ? 1 : 2);
+        footprint = measure;
+        float wide = 1.0 - smoothstep(5.0, 9.0, measure);
+        float fine = 1.0 - smoothstep(1.6, 2.6, measure);
         float soft = (1.0 - smoothstep(5.0, 22.0, measure)) * SOFTEN;
         vec3 p = dir * t;
         float cut = 0.0;
@@ -238,23 +252,29 @@ void main() {
         vec2 xz = camera + p.xz;
         float height = p.y - base;
         Column k = column(xz);
-        float d = density(xz, height, k, lod, soft) * (1.0 - 0.6 * cut);
+        float d = density(xz, height, k, wide, fine, soft) * (1.0 - 0.6 * cut);
         if (d > 0.01) {
+            float spare = smoothstep(6.0, 10.0, measure);
             float od = 0.0;
-            int taps = lod == 2 ? 1 : LUCEAT_TAPS;
-            for (int j = 1; j <= LUCEAT_TAPS; j++) {
-                if (j > taps) {
-                    break;
+            if (spare < 1.0) {
+                for (int j = 1; j <= LUCEAT_TAPS; j++) {
+                    float reachJ = 5.0 * float(j) * float(j);
+                    vec3 q = p + light * reachJ;
+                    od += lite(camera + q.xz, q.y - base, k) * reachJ * 1.6;
                 }
-                float reachJ = 5.0 * float(j) * float(j);
-                vec3 q = p + light * reachJ;
-                vec2 qxz = camera + q.xz;
-                od += lite(qxz, q.y - base, k) * reachJ * 1.6;
+            }
+            if (spare > 0.0) {
+                float reachAll = 2.5 * float(LUCEAT_TAPS * (LUCEAT_TAPS + 1) * (2 * LUCEAT_TAPS + 1)) / 3.0;
+                vec3 q = p + light * 5.0;
+                od = mix(od, lite(camera + q.xz, q.y - base, k) * reachAll * 1.6, spare);
             }
             float shadow = 0.15 + 0.85 * exp(-od * SIGMA * 0.8);
             float h = clamp((height - k.base) / max(k.top - k.base, 1.0), 0.0, 1.0);
             float under = mix(0.78, 1.0, smoothstep(0.0, 0.55, h));
             vec3 colour = mix(shade, lit, shadow) * under * (0.92 + 0.16 * k.cover);
+            if (height < k.base) {
+                colour = mix(colour, vec3(dot(colour, vec3(0.333))) * mix(vec3(0.92, 0.97, 1.05), vec3(1.1), CloudRain.y), 0.55);
+            }
             float absorbed = 1.0 - exp(-d * SIGMA * stride);
             accum += transmittance * absorbed * colour;
             transmittance *= 1.0 - absorbed;

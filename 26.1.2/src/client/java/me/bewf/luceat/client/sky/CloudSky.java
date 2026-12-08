@@ -3,7 +3,11 @@ package me.bewf.luceat.client.sky;
 import me.bewf.luceat.client.compat.IrisCompat;
 import me.bewf.luceat.client.config.LuceatConfig;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
 public final class CloudSky {
@@ -43,6 +47,26 @@ public final class CloudSky {
 		} finally {
 			raw = false;
 		}
+	}
+
+	static float[] curtain(ClientLevel level, LuceatConfig config) {
+		float[] out = new float[2];
+		if (level == null || !config.cloudWeather || IrisCompat.packOn()) {
+			return out;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		LocalPlayer player = minecraft.player;
+		if (player == null) {
+			return out;
+		}
+		float amount = rawRain(level, 1.0F);
+		if (amount <= 0.01F) {
+			return out;
+		}
+		BlockPos at = player.blockPosition();
+		out[0] = amount;
+		out[1] = level.getBiome(at).value().getPrecipitationAt(at, level.getSeaLevel()) == Biome.Precipitation.SNOW ? 1.0F : 0.0F;
+		return out;
 	}
 
 	static void frame(Vec3 camera, float cloudHeight) {

@@ -21,7 +21,7 @@ public final class CloudUniform {
 	public static final int BINDING = 12;
 	public static final String BLOCK_NAME = "LuceatCloud";
 
-	private static final int SIZE = 48;
+	private static final int SIZE = 64;
 	private static final ByteBuffer SCRATCH = BufferUtils.createByteBuffer(SIZE);
 	private static int handle;
 	private static double cameraX;
@@ -34,6 +34,9 @@ public final class CloudUniform {
 	private static long lastNanos;
 	private static long gameTime;
 	private static float partial;
+	private static float mist;
+	private static boolean inside;
+	private static long mistStamp;
 
 	private CloudUniform() {
 	}
@@ -67,8 +70,10 @@ public final class CloudUniform {
 
 		SCRATCH.clear();
 		SCRATCH.putFloat(sun[0]).putFloat(sun[1]).putFloat(sun[2]).putFloat(sun[3]);
-		SCRATCH.putFloat((float) x).putFloat(0.0F).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
+		SCRATCH.putFloat((float) x).putFloat(me.bewf.luceat.client.shader.TaaPass.jitterPhase()).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
 		SCRATCH.putFloat((float) velocityX).putFloat((float) velocityY).putFloat((float) velocityZ).putFloat(wake(minecraft.player, type, config));
+		float[] rain = CloudSky.curtain(level, config);
+		SCRATCH.putFloat(rain[0]).putFloat(rain[1]).putFloat(0.0F).putFloat(0.0F);
 		SCRATCH.flip();
 
 		if (handle == 0) {
@@ -87,8 +92,11 @@ public final class CloudUniform {
 		long now = System.nanoTime();
 		double seconds = Math.min((now - lastNanos) / 1.0E9, 0.25);
 		lastNanos = now;
+		mistStamp = now;
 		if (player == null || !config.cloudWake) {
 			velocityX = velocityY = velocityZ = 0.0;
+			mist = 0.0F;
+			inside = false;
 			return 0.0F;
 		}
 		double base = cloudHeight + type.lift();
@@ -99,9 +107,19 @@ public final class CloudUniform {
 		velocityY += (motion.y - velocityY) * blend;
 		velocityZ += (motion.z - velocityZ) * blend;
 		double speed = Math.sqrt(velocityX * velocityX + velocityY * velocityY + velocityZ * velocityZ);
-		double fast = smooth(12.0, 40.0, speed);
+		double fast = smooth(5.0, 22.0, speed);
 		double near = 1.0 - smooth(0.0, 60.0, outside);
+		inside = outside <= 0.0 && CloudField.ready() && CloudField.lightPath(type, fieldX(), fieldZ(), cameraY - base) > 0.12F;
+		if (inside) {
+			mist = (float) fast;
+		} else {
+			mist = Math.max(0.0F, mist - (float) (seconds / 1.3));
+		}
 		return (float) (fast * near);
+	}
+
+	public static float exitMist() {
+		return inside || System.nanoTime() - mistStamp > 250_000_000L ? 0.0F : mist;
 	}
 
 	private static double smooth(double from, double to, double value) {

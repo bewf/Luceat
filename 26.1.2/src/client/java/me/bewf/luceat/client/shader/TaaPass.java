@@ -74,6 +74,10 @@ public final class TaaPass {
 		return frameActive || ranLastFrame;
 	}
 
+	public static float jitterPhase() {
+		return frameActive ? (frame * 0.618034F) % 1.0F : 0.0F;
+	}
+
 	public static void begin(Matrix4f projection, Matrix4f viewRotation, Vec3 cameraPosition) {
 		LuceatConfig config = LuceatConfig.get();
 		Minecraft minecraft = Minecraft.getInstance();

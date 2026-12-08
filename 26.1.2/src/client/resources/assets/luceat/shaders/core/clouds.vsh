@@ -13,6 +13,7 @@ layout(std140) uniform LuceatCloud {
     vec4 CloudSun;
     vec4 CloudCam;
     vec4 CloudMisc;
+    vec4 CloudRain;
 };
 
 uniform isamplerBuffer CloudFaces;
