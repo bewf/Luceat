@@ -124,7 +124,7 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 			this.x = this.luceat$sx + sway;
 			this.z = this.luceat$sz + 0.12 * Math.cos(this.age * 0.09 + this.luceat$phase * 1.7);
 			this.y = this.luceat$sy + 0.05 + 1.9 * u * (0.55 + 0.45 * u);
-			this.alpha = (float) (Math.sin(Math.PI * u) * 0.9);
+			this.alpha = (float) (Math.sin(Math.PI * u) * 0.75);
 			return;
 		}
 		if (!this.luceat$mote) {
@@ -148,7 +148,7 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 		this.x = nowX;
 		this.y = this.luceat$sy + this.yd * rest + 0.5 * rest;
 		this.z = nowZ;
-		this.alpha = (float) Math.min(1.0, u * 6.0);
+		this.alpha = (float) Math.min(0.7, u * 6.0);
 		if (Math.abs(along) <= FACE) {
 			double seconds = this.lifetime / 20.0;
 			double inward = -Math.signum(along) * Math.abs(this.luceat$reach) * (0.6 + 0.8 * u) / seconds;
@@ -157,6 +157,13 @@ public abstract class PortalParticleMixin extends SingleQuadParticle {
 			double driftY = -(this.yd + 0.5) / seconds;
 			PortalMotes.add(this.x, this.y, this.z, driftX, driftY, driftZ, this.quadSize, this.rCol, this.gCol, this.bCol);
 			this.remove();
+		}
+	}
+
+	@Inject(method = "getLayer", at = @At("RETURN"), cancellable = true, require = 0)
+	private void luceat$soft(CallbackInfoReturnable<SingleQuadParticle.Layer> info) {
+		if (this.luceat$mote || this.luceat$spark) {
+			info.setReturnValue(SingleQuadParticle.Layer.TRANSLUCENT);
 		}
 	}
 
