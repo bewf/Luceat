@@ -3,6 +3,7 @@ package me.bewf.luceat.client.mixin;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 
 import me.bewf.luceat.client.shader.BloomPass;
+import me.bewf.luceat.client.shader.GradePass;
 import me.bewf.luceat.client.shader.TaaPass;
 
 import net.minecraft.client.Minecraft;
@@ -25,5 +26,6 @@ public abstract class GameRendererBloomMixin {
 	private void luceat$bloom(CallbackInfo info) {
 		TaaPass.run(Minecraft.getInstance());
 		BloomPass.run(Minecraft.getInstance(), this.resourcePool);
+		GradePass.run(Minecraft.getInstance());
 	}
 }

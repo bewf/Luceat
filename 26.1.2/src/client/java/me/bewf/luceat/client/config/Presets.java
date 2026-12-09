@@ -39,6 +39,7 @@ public final class Presets {
 				c.placedShadows = ShadowQuality.FAST;
 				c.bloom = BloomLevel.OFF;
 				c.antiAliasing = AntiAliasing.FAST;
+				c.colorGrade = ColorGrade.OFF;
 				c.glassTint = false;
 				c.flicker = 0.25F;
 				c.shadowedLights = 0;
@@ -81,6 +82,7 @@ public final class Presets {
 				c.placedShadows = ShadowQuality.FAST;
 				c.bloom = BloomLevel.OFF;
 				c.antiAliasing = AntiAliasing.SMOOTH;
+				c.colorGrade = ColorGrade.NATURAL;
 				c.glassTint = true;
 				c.flicker = 0.25F;
 				c.shadowedLights = 2;
@@ -126,6 +128,7 @@ public final class Presets {
 				c.placedShadows = ShadowQuality.FAST;
 				c.bloom = BloomLevel.LOW;
 				c.antiAliasing = AntiAliasing.SMOOTH;
+				c.colorGrade = ColorGrade.NATURAL;
 				c.glassTint = true;
 				c.flicker = 0.3F;
 				c.shadowedLights = 6;
@@ -168,6 +171,7 @@ public final class Presets {
 				c.placedShadows = ShadowQuality.FANCY;
 				c.bloom = BloomLevel.MEDIUM;
 				c.antiAliasing = AntiAliasing.SMOOTH;
+				c.colorGrade = ColorGrade.VIVID;
 				c.glassTint = true;
 				c.flicker = 0.5F;
 				c.shadowedLights = 12;

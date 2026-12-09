@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import me.bewf.luceat.client.config.AntiAliasing;
+import me.bewf.luceat.client.config.ColorGrade;
 import me.bewf.luceat.client.config.BloomLevel;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.config.ShaderPackMode;
@@ -110,6 +111,11 @@ public final class LuceatSettings {
 			"Smooths jagged edges and the shimmer on distant trees, grass and fences.",
 			Cost.LOW, false, AntiAliasing.values(), new String[]{"Off", "Fast", "Smooth"}, () -> c.antiAliasing, value -> c.antiAliasing = value)
 			.withNotes("Edges stay as they are.", "Smooths edges over a few frames. Fast movement can look a little soft.", "Cleaner edges and a touch of sharpening. Costs a bit more."));
+
+		all.add(new ChoiceSetting<>(LIGHTING, "Colour grade",
+			"Adds contrast and richer colour to the whole picture, and a faint blue light in the dark on clear nights.",
+			Cost.LOW, false, ColorGrade.values(), new String[]{"Off", "Natural", "Vivid"}, () -> c.colorGrade, value -> c.colorGrade = value)
+			.withNotes("The picture is left as the game draws it.", "A little more contrast and colour. Shadows lean cool and highlights warm.", "Stronger contrast and richer colour."));
 
 		all.add(new ToggleSetting(SHADOWS, "Sun shadows",
 			"Lets trees, roofs and cliffs cast sun shadows on the ground near you.",

@@ -81,6 +81,7 @@ public final class LuceatConfig {
 	public boolean glassTint = true;
 	public BloomLevel bloom = BloomLevel.OFF;
 	public AntiAliasing antiAliasing = AntiAliasing.OFF;
+	public ColorGrade colorGrade = ColorGrade.NATURAL;
 	public boolean luceatClouds = true;
 	public boolean cloudWake = true;
 	public boolean cloudWeather = true;
@@ -243,6 +244,9 @@ public final class LuceatConfig {
 		}
 		if (bloom == null) {
 			bloom = BloomLevel.OFF;
+		}
+		if (colorGrade == null) {
+			colorGrade = ColorGrade.NATURAL;
 		}
 		if (antiAliasing == null) {
 			antiAliasing = AntiAliasing.OFF;
