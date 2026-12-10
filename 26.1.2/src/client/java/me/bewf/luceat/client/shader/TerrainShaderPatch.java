@@ -559,7 +559,7 @@ public final class TerrainShaderPatch {
 			}
 
 			float luceatCaustic(vec2 p, float t) {
-			    vec2 q = p * 0.09817477;
+			    vec2 q = p * 0.19634954;
 			    q += vec2(sin(q.y * 5.0 + t), cos(q.x * 4.0 - t * 0.8)) * 0.5;
 			    float a = sin(q.x * 6.0 + sin(q.y * 5.0 + t * 0.7));
 			    float b = sin(q.y * 7.0 + sin(q.x * 6.0 - t * 0.6));
@@ -711,7 +711,7 @@ public final class TerrainShaderPatch {
 			            }
 			            vec2 flat2 = vec2(cell.xz & 63) + fract(pos.xz + u_LuceatCamFrac.xz);
 			            float pattern = luceatCaustic(flat2, u_LuceatCamFrac.w);
-			            result += baseColor.rgb * (pattern * 0.9 * power * exp(-float(depth) * 0.12) * fadeOut * clamp(facing + 0.3, 0.0, 1.0));
+			            result += baseColor.rgb * (pattern * 0.5 * power * exp(-float(depth) * 0.12) * fadeOut * clamp(facing + 0.3, 0.0, 1.0));
 			        }
 			    }
 			    return result;
@@ -1033,7 +1033,7 @@ public final class TerrainShaderPatch {
 
 			vec4 luceatWaterBase(vec4 colour, vec3 pos) {
 			    float style = 1.0 - pow(1.0 - u_LuceatBakeParams.w, 6.0);
-			    return vec4(mix(colour.rgb, vec3(0.70, 0.80, 0.92), style), mix(colour.a, 0.62, style));
+			    return vec4(mix(colour.rgb, vec3(0.70, 0.80, 0.92), style), mix(colour.a, 0.5, style));
 			}
 
 			vec4 luceatWaterGleam(vec3 pos, vec3 normal, vec4 baseColor) {
@@ -1048,12 +1048,12 @@ public final class TerrainShaderPatch {
 			        n = normalize(vec3(-grad.x, 1.0, -grad.y));
 			    }
 			    float cosine = clamp(dot(n, view), 0.0, 1.0);
-			    float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+			    float fresnel = 0.05 + 0.95 * pow(1.0 - cosine, 4.0);
 			    vec3 r = reflect(-view, n);
 			    r.y = abs(r.y);
 			    float skyLevel = smoothstep(0.3, 0.85, max(baseColor.r, max(baseColor.g, baseColor.b)));
 			    vec3 fog = u_FogColor.rgb;
-			    vec3 sky = mix(fog, fog * vec3(0.72, 0.86, 1.15), smoothstep(0.0, 0.7, r.y));
+			    vec3 sky = mix(fog * vec3(1.06, 1.04, 1.0), fog * vec3(0.55, 0.74, 1.1), smoothstep(0.0, 0.75, r.y));
 			    float aim = max(dot(r, u_LuceatSun.xyz), 0.0);
 			    float glint = pow(aim, 64.0) * 0.9 + pow(aim, 12.0) * 0.1;
 			    float sunPower = u_LuceatSun.w * (1.0 - luceatShade);
@@ -1447,8 +1447,8 @@ public final class TerrainShaderPatch {
 		String defines = (current.rays() ? "\n#define LUCEAT_RAYS 1" : "") + (current.spread() ? "\n#define LUCEAT_SPREAD 1" : "") + (bakeCompiled ? "\n#define LUCEAT_BAKE 1" : "");
 		String lighting = defines + FRAGMENT_LIGHTING;
 		String patched = replaceOnce(source, "flat in uint v_Material;", "flat in uint v_Material;\n" + lighting);
-		patched = replaceOnce(patched, "color *= v_Color;", "vec3 luceatAlbedo = color.rgb;\n    vec3 luceatFaceNormal = luceatNormal(v_LuceatPos);\n    float luceatWater = luceatWaterMask(color.a, v_LuceatPos, luceatFaceNormal, v_Color);\n    vec3 luceatTilted = luceatRelief(v_TexCoord, v_LuceatPos, luceatFaceNormal);\n    luceatBumped = luceatWater > 0.0 ? luceatFaceNormal : luceatTilted;\n    if (luceatWater > 0.0) {\n        color = luceatWaterBase(color, v_LuceatPos);\n        luceatAlbedo = color.rgb;\n    }\n    color = luceatPortal(u_BlockTex, v_TexCoord, v_LuceatPos, luceatFaceNormal, color);\n    luceatAlbedo = luceatWater > 0.0 ? luceatAlbedo : color.rgb;\n    color *= v_Color;\n    if (luceatPortalHit) {\n        color.rgb = luceatAlbedo;\n    }");
-		return replaceOnce(patched, "fragColor = _linearFog(", "if (!luceatPortalHit) {\n    vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    float luceatSunRelief = clamp((max(dot(luceatBumped, u_LuceatSun.xyz), 0.0) + 0.15) / (max(dot(luceatFaceNormal, u_LuceatSun.xyz), 0.0) + 0.15), 0.5, 1.5);\n    color.rgb += luceatAlbedo * luceatSunTerm * luceatSunRelief;\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal, v_TexCoord);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb = luceatGroundFog(color.rgb, v_LuceatPos);\n    }\n\n    fragColor = _linearFog(");
+		patched = replaceOnce(patched, "color *= v_Color;", "vec3 luceatAlbedo = color.rgb;\n    vec3 luceatFaceNormal = luceatNormal(v_LuceatPos);\n    float luceatWater = luceatWaterMask(color.a, v_LuceatPos, luceatFaceNormal, v_Color);\n    vec3 luceatTilted = luceatRelief(v_TexCoord, v_LuceatPos, luceatFaceNormal);\n    luceatBumped = luceatWater > 0.0 ? luceatFaceNormal : luceatTilted;\n    if (luceatWater > 0.0) {\n        color = luceatWaterBase(color, v_LuceatPos);\n        luceatAlbedo = color.rgb;\n    }\n    color = luceatPortal(u_BlockTex, v_TexCoord, v_LuceatPos, luceatFaceNormal, color);\n    luceatAlbedo = luceatWater > 0.0 ? luceatAlbedo : color.rgb;\n    color *= luceatWater > 0.0 ? vec4(mix(v_Color.rgb, vec3(dot(v_Color.rgb, vec3(0.3333333))), 0.25 * u_LuceatBakeParams.w), v_Color.a) : v_Color;\n    if (luceatPortalHit) {\n        color.rgb = luceatAlbedo;\n    }");
+		return replaceOnce(patched, "fragColor = _linearFog(", "if (!luceatPortalHit) {\n    vec3 luceatSunTerm = luceatSun(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb += luceatAlbedo * luceatLight(v_LuceatPos, luceatFaceNormal, v_Color, v_LuceatBase);\n    float luceatSunRelief = clamp((max(dot(luceatBumped, u_LuceatSun.xyz), 0.0) + 0.15) / (max(dot(luceatFaceNormal, u_LuceatSun.xyz), 0.0) + 0.15), 0.5, 1.5);\n    color.rgb += luceatAlbedo * luceatSunTerm * luceatSunRelief * (luceatWater > 0.0 ? 0.5 : 1.0);\n    color.rgb = max(color.rgb, vec3(0.0));\n    color.rgb += luceatSpec;\n    color.rgb = luceatEmit(color.rgb, luceatAlbedo, v_LuceatPos, luceatFaceNormal, v_TexCoord);\n    if (luceatWater > 0.0) {\n        vec4 gleam = luceatWaterGleam(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n        color.rgb += gleam.rgb;\n        color.a = mix(color.a, 1.0, gleam.a);\n    }\n    color.rgb += luceatGlitter(v_LuceatPos, luceatFaceNormal, v_LuceatBase);\n    color.rgb = luceatGroundFog(color.rgb, v_LuceatPos);\n    }\n\n    fragColor = _linearFog(");
 	}
 
 	private static String replaceOnce(String source, String anchor, String replacement) {
