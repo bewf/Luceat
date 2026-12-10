@@ -40,6 +40,9 @@ public final class PlacedLights {
 	private static final int DENSE_HARD = 24;
 	private static final int MASSIVE = 40;
 	private static final float KEEP_BONUS = 1.3F;
+	private static final float CROWD_REACH = 0.3F;
+	private static final float CROWD_TINT = 0.25F;
+	private static final float CROWD_TINT_MAX = 1.5F;
 	private static final double SECTION_RADIUS = 14.0;
 	private static final double VOLUME_REACH = 48.0;
 	private static final float[] DEFAULT_COLOUR = {1.0F, 0.7F, 0.35F};
@@ -470,13 +473,14 @@ public final class PlacedLights {
 			double dy = py - camera.y;
 			double dz = pz - camera.z;
 			double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			float level = maxLevel[slot];
+			float level = maxLevel[slot] + crowdReach(spans[slot], members[slot]);
+			float crowd = crowdTint(members[slot]);
 			cx[total] = (float) px;
 			cy[total] = (float) py;
 			cz[total] = (float) pz;
-			cr[total] = sumR[slot] / weight;
-			cg[total] = sumG[slot] / weight;
-			cb[total] = sumB[slot] / weight;
+			cr[total] = sumR[slot] / weight * crowd;
+			cg[total] = sumG[slot] / weight * crowd;
+			cb[total] = sumB[slot] / weight * crowd;
 			cl[total] = level;
 			cf[total] = flame[slot];
 			cn[total] = true;
@@ -594,6 +598,14 @@ public final class PlacedLights {
 		open[slot] |= section.vanilla[i] == 0;
 		flame[slot] |= section.fire[i];
 		return groups;
+	}
+
+	private static float crowdReach(int span, int count) {
+		return count > 1 ? span * CROWD_REACH : 0.0F;
+	}
+
+	private static float crowdTint(int count) {
+		return count > 1 ? Math.min(CROWD_TINT_MAX, 1.0F + CROWD_TINT * (float) (Math.log(count) / Math.log(2.0))) : 1.0F;
 	}
 
 	private static long key(int x, int y, int z) {

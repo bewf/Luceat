@@ -9,7 +9,8 @@ import java.util.Map;
 import me.bewf.luceat.client.config.LuceatConfig;
 
 public final class LightSmoother {
-	private static final float FADE_IN_SECONDS = 0.1F;
+	private static final float FADE_IN_SECONDS = 0.2F;
+	private static final long GROUP_KIND = 6L;
 	private static final float FADE_OUT_SECONDS = 0.2F;
 	private static final float RADIUS_SECONDS = 0.2F;
 
@@ -81,9 +82,15 @@ public final class LightSmoother {
 				state.radius = light.radius();
 				STATES.put(key, state);
 			}
-			state.x = light.x();
-			state.y = light.y();
-			state.z = light.z();
+			if (state.fade > 0.0F && light.id() != 0L && key >>> 40 == GROUP_KIND) {
+				state.x += (light.x() - state.x) * easeRadius;
+				state.y += (light.y() - state.y) * easeRadius;
+				state.z += (light.z() - state.z) * easeRadius;
+			} else {
+				state.x = light.x();
+				state.y = light.y();
+				state.z = light.z();
+			}
 			state.red = light.red();
 			state.green = light.green();
 			state.blue = light.blue();
