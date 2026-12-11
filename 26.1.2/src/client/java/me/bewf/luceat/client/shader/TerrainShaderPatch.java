@@ -101,14 +101,25 @@ public final class TerrainShaderPatch {
 			    return 0.55 + 0.9 * luceatWaveNoise(p * (0.04 + 0.015 * float(i)) + float(i) * 11.3 + t * 0.02);
 			}
 
+			vec3 luceatFlowOf(vec3 river) {
+			    float pull = length(river.xy);
+			    return vec3(pull > 0.001 ? river.xy / pull : vec2(1.0, 0.0), smoothstep(0.05, 0.35, pull));
+			}
+
 			float luceatWaveLift(vec3 pos) {
 			    vec2 base = luceatWaterCoord(pos);
 			    float t = u_LuceatCamFrac.w;
-			    vec2 p = luceatWaveWarp(base, t) - luceatRiverAt(pos).xy * (t * 1.1);
+			    vec3 flow = luceatFlowOf(luceatRiverAt(pos));
+			    vec2 warped = luceatWaveWarp(base, t);
 			    float h = 0.0;
-			    for (int i = 0; i < 3; i++) {
-			        vec3 w = LUCEAT_WAVE[i];
-			        h += w.y * luceatWaveGain(base, t, i) * cos(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t);
+			    for (int layer = 0; layer < (flow.z > 0.0 ? 2 : 1); layer++) {
+			        float phase = fract(t * 0.3333 + 0.5 * float(layer));
+			        float weight = flow.z > 0.0 ? 1.0 - abs(2.0 * phase - 1.0) : 1.0;
+			        vec2 p = warped - flow.xy * (flow.z * phase * 4.5);
+			        for (int i = 0; i < 3; i++) {
+			            vec3 w = LUCEAT_WAVE[i];
+			            h += weight * w.y * luceatWaveGain(base, t, i) * cos(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t);
+			        }
 			    }
 			    return h * luceatWaterCalm(pos) * u_LuceatBakeParams.w;
 			}
@@ -116,17 +127,21 @@ public final class TerrainShaderPatch {
 			vec2 luceatWaveGrad(vec3 pos, float footprint, vec3 river) {
 			    vec2 base = luceatWaterCoord(pos);
 			    float t = u_LuceatCamFrac.w;
-			    float pull = length(river.xy);
-			    vec2 heading = pull > 0.001 ? river.xy / pull : vec2(1.0, 0.0);
-			    vec2 p = luceatWaveWarp(base, t) - river.xy * (t * 1.1);
+			    vec3 flow = luceatFlowOf(river);
+			    vec2 warped = luceatWaveWarp(base, t);
 			    vec2 grad = vec2(0.0);
-			    for (int i = 0; i < 5; i++) {
-			        vec3 w = LUCEAT_WAVE[i];
-			        float fan = (float(i) - 2.0) * 0.16;
-			        vec2 current = vec2(heading.x * cos(fan) - heading.y * sin(fan), heading.x * sin(fan) + heading.y * cos(fan));
-			        vec2 dir = normalize(mix(LUCEAT_WAVE_DIR[i], current, pull * 0.85));
-			        float keep = 1.0 - smoothstep(0.35, 0.9, w.x * footprint);
-			        grad -= dir * (w.y * luceatWaveGain(base, t, i) * w.x * sin(w.x * dot(p, LUCEAT_WAVE_DIR[i]) + w.z * t) * keep);
+			    for (int layer = 0; layer < (flow.z > 0.0 ? 2 : 1); layer++) {
+			        float phase = fract(t * 0.3333 + 0.5 * float(layer));
+			        float weight = flow.z > 0.0 ? 1.0 - abs(2.0 * phase - 1.0) : 1.0;
+			        vec2 p = warped - flow.xy * (flow.z * phase * 4.5);
+			        for (int i = 0; i < 5; i++) {
+			            vec3 w = LUCEAT_WAVE[i];
+			            float fan = (float(i) - 2.0) * 0.16;
+			            vec2 current = vec2(flow.x * cos(fan) - flow.y * sin(fan), flow.x * sin(fan) + flow.y * cos(fan));
+			            vec2 dir = normalize(mix(LUCEAT_WAVE_DIR[i], current, flow.z * 0.85));
+			            float keep = 1.0 - smoothstep(0.35, 0.9, w.x * footprint);
+			            grad -= dir * (weight * w.y * luceatWaveGain(base, t, i) * w.x * sin(w.x * dot(p, dir) + w.z * t) * keep);
+			        }
 			    }
 			    return grad * (3.0 * luceatWaterCalm(pos) * u_LuceatBakeParams.w);
 			}
