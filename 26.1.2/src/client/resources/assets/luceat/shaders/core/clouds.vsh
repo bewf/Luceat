@@ -46,7 +46,8 @@ void main() {
     vec4 farHit = unproject * vec4(corners[gl_VertexID], 0.75, 1.0);
     vec3 heading = farHit.xyz / farHit.w - nearHit.xyz / nearHit.w;
     if (heading.z > 0.0) heading = -heading;
-    vec3 viewPoint = heading * (-0.2 / heading.z);
+    vec2 reach = corners[gl_VertexID] / vec2(length(vec3(ProjMat[0][0], ProjMat[1][0], ProjMat[2][0])), length(vec3(ProjMat[0][1], ProjMat[1][1], ProjMat[2][1])));
+    vec3 viewPoint = normalize(heading) * (0.2 * length(vec3(reach, 1.0)));
     rel = transpose(mat3(ModelViewMat)) * viewPoint;
     vec4 clipPoint = ProjMat * vec4(viewPoint, 1.0);
     gl_Position = vec4(corners[gl_VertexID], clipPoint.z / clipPoint.w, 1.0);

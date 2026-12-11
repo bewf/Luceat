@@ -17,6 +17,7 @@ final class CloudField {
 	private static float[] pixels;
 	private static int size;
 	private static boolean tried;
+	private static double drift;
 
 	private CloudField() {
 	}
@@ -24,6 +25,10 @@ final class CloudField {
 	static void reload() {
 		pixels = null;
 		tried = false;
+	}
+
+	static void drift(double morph) {
+		drift = morph;
 	}
 
 	static boolean ready() {
@@ -80,24 +85,26 @@ final class CloudField {
 	}
 
 	private static float coverage(int form, double x, double z) {
+		double dx = 0.6 * drift;
+		double dz = -0.4 * drift;
 		switch (form) {
 			case 1:
-				return 0.6F * sample(x, z, 2.0, RED) + 0.4F * sample(x + 17.0, z + 5.0, 5.0, RED);
+				return 0.6F * sample(x, z, 2.0, RED) + 0.4F * sample(x + 17.0 + dx, z + 5.0 + dz, 5.0, RED);
 			case 2: {
-				float broad = 0.6F * sample(x, z, 1.0, RED) + 0.4F * sample(x + 17.0, z + 41.0, 2.0, RED);
+				float broad = 0.6F * sample(x, z, 1.0, RED) + 0.4F * sample(x + 17.0 + dx, z + 41.0 + dz, 2.0, RED);
 				double qx = x + 14.0 * (sample(x + 3.0, z + 9.0, 2.0, RED) - 0.5);
 				double qz = z + 14.0 * (sample(x + 9.0, z + 3.0, 2.0, RED) - 0.5);
 				float puffs = 0.55F * sample(qx * 3.0, qz * 8.0, 1.0, RED) + 0.45F * sample(qx * 7.0 + 5.0, qz * 11.0 + 5.0, 1.0, RED);
 				return broad * (0.25F + 0.95F * puffs);
 			}
 			case 3:
-				return 0.72F * sample(x, z, 1.0, RED) + 0.28F * sample(x + 9.0, z + 23.0, 2.0, RED);
+				return 0.72F * sample(x, z, 1.0, RED) + 0.28F * sample(x + 9.0 + dx, z + 23.0 + dz, 2.0, RED);
 			case 4:
 				return 0.5F * sample(x, z * 3.0, 1.0, RED) + 0.28F * sample(x * 2.0 + 4.0, z * 6.0 + 4.0, 1.0, RED) + 0.22F * sample(x * 3.0 + 9.0, z * 20.0 + 9.0, 1.0, ALPHA);
 			default: {
 				double qx = x + 16.0 * (sample(x, z, 1.0, RED) - 0.5);
 				double qz = z + 16.0 * (sample(x, z, 1.0, GREEN) - 0.5);
-				return 0.55F * sample(x, z, 1.0, RED) + 0.3F * sample(qx + 17.0, qz + 17.0, 2.0, RED) + 0.15F * sample(qx + 3.0, qz + 3.0, 4.0, RED);
+				return 0.45F * sample(x, z, 1.0, RED) + 0.4F * sample(qx + 17.0 + dx, qz + 17.0 + dz, 2.0, RED) + 0.15F * sample(qx + 3.0 - dz, qz + 3.0 - dx, 4.0, RED);
 			}
 		}
 	}

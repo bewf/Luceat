@@ -22,6 +22,9 @@ public final class CloudUniform {
 	public static final String BLOCK_NAME = "LuceatCloud";
 
 	private static final int SIZE = 64;
+	private static final double SCROLL_PER_TICK = 0.09;
+	private static final double EVOLVE_PER_SECOND = 3.0;
+	private static final double EVOLVE_WRAP = 7200.0;
 	private static final ByteBuffer SCRATCH = BufferUtils.createByteBuffer(SIZE);
 	private static int handle;
 	private static double cameraX;
@@ -51,7 +54,7 @@ public final class CloudUniform {
 	}
 
 	private static double fieldX() {
-		double scroll = (gameTime % 24000L + partial) * 0.03;
+		double scroll = (gameTime % 24000L + partial) * SCROLL_PER_TICK;
 		return ((cameraX + scroll) % 720.0 + 720.0) % 720.0;
 	}
 
@@ -63,6 +66,8 @@ public final class CloudUniform {
 		Minecraft minecraft = Minecraft.getInstance();
 		ClientLevel level = minecraft.level;
 		LuceatConfig config = LuceatConfig.get();
+		float morph = (float) (System.nanoTime() / 1.0E9 * EVOLVE_PER_SECOND % EVOLVE_WRAP);
+		CloudField.drift(morph);
 		float[] sun = SunLight.values(level, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), config);
 		double x = fieldX();
 		double z = fieldZ();
@@ -73,7 +78,7 @@ public final class CloudUniform {
 		SCRATCH.putFloat((float) x).putFloat(me.bewf.luceat.client.shader.TaaPass.jitterPhase()).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
 		SCRATCH.putFloat((float) velocityX).putFloat((float) velocityY).putFloat((float) velocityZ).putFloat(wake(minecraft.player, type, config));
 		float[] rain = CloudSky.curtain(level, config);
-		SCRATCH.putFloat(rain[0]).putFloat(rain[1]).putFloat(0.0F).putFloat(0.0F);
+		SCRATCH.putFloat(rain[0]).putFloat(rain[1]).putFloat(morph).putFloat(0.0F);
 		SCRATCH.flip();
 
 		if (handle == 0) {

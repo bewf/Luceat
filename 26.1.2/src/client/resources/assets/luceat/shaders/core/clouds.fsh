@@ -77,15 +77,16 @@ vec4 tex(vec2 xz, float n) {
 }
 
 float coverage(vec2 xz) {
+    vec2 drift = vec2(0.6, -0.4) * CloudRain.z;
 #if LUCEAT_FORM == 1
-    return 0.6 * tex(xz, 2.0).r + 0.4 * tex(xz + vec2(17.0, 5.0), 5.0).r;
+    return 0.6 * tex(xz, 2.0).r + 0.4 * tex(xz + vec2(17.0, 5.0) + drift, 5.0).r;
 #elif LUCEAT_FORM == 2
-    float broad = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 41.0), 2.0).r;
+    float broad = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 41.0) + drift, 2.0).r;
     vec2 q = xz + 7.0 * (vec2(tex(xz + vec2(3.0, 9.0), 2.0).r, tex(xz + vec2(9.0, 3.0), 2.0).r) - 0.5) * 2.0;
     float puffs = 0.55 * tex(vec2(q.x * 3.0, q.y * 8.0), 1.0).r + 0.45 * tex(vec2(q.x * 7.0, q.y * 11.0) + 5.0, 1.0).r;
     return broad * (0.25 + 0.95 * puffs);
 #elif LUCEAT_FORM == 3
-    return 0.72 * tex(xz, 1.0).r + 0.28 * tex(xz + vec2(9.0, 23.0), 2.0).r;
+    return 0.72 * tex(xz, 1.0).r + 0.28 * tex(xz + vec2(9.0, 23.0) + drift, 2.0).r;
 #elif LUCEAT_FORM == 4
     float broad = tex(vec2(xz.x, xz.y * 3.0), 1.0).r;
     float mid = tex(vec2(xz.x * 2.0, xz.y * 6.0) + 4.0, 1.0).r;
@@ -94,7 +95,7 @@ float coverage(vec2 xz) {
 #else
     vec4 a = tex(xz, 1.0);
     vec2 q = xz + 16.0 * (a.rg - 0.5);
-    return 0.55 * a.r + 0.3 * tex(q + 17.0, 2.0).r + 0.15 * tex(q + 3.0, 4.0).r;
+    return 0.45 * a.r + 0.4 * tex(q + 17.0 + drift, 2.0).r + 0.15 * tex(q + 3.0 - drift.yx, 4.0).r;
 #endif
 }
 
@@ -122,7 +123,7 @@ Column column(vec2 xz) {
 }
 
 float lite(vec2 xz, float height, Column k) {
-    float cover = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 5.0), 2.0).r;
+    float cover = 0.6 * tex(xz, 1.0).r + 0.4 * tex(xz + vec2(17.0, 5.0) + vec2(0.6, -0.4) * CloudRain.z, 2.0).r;
     float amount = smoothstep(cutoff(), cutoff() + EDGE, cover);
     float h = (height - k.base) / max(k.top - k.base, 1.0);
     return amount * smoothstep(-0.1, 0.15, h) * (1.0 - smoothstep(0.7, 1.4, h));
@@ -155,9 +156,10 @@ float density(vec2 xz, float height, Column k, float wide, float fine, float sof
     if (d <= 0.0) {
         return 0.0;
     }
-    vec2 s = xz + vec2(height * 0.8, height * 0.5);
-    float billow = 0.6 * tex(s, 2.0).g;
-    billow += 0.4 * (wide > 0.0 ? mix(0.5, tex(s + vec2(53.0, 17.0), 2.0).b, wide) : 0.5);
+    vec2 warp = xz + 14.0 * (tex(xz + vec2(31.0, 7.0), 1.0).rg - 0.5);
+    vec2 s = warp + vec2(0.8, 0.5) * height + vec2(0.3, -0.2) * CloudRain.z;
+    float billow = 0.42 * tex(s, 1.0).g + 0.3 * tex(s + vec2(53.0, 17.0), 2.0).g;
+    billow += 0.28 * (wide > 0.0 ? mix(0.5, tex(s + vec2(11.0, 29.0), 2.0).b, wide) : 0.5);
     d -= (1.0 - billow) * LUCEAT_ERODE * (0.45 + 0.55 * h) * (1.0 - LUCEAT_FLAT * 0.5) * soft;
     if (LUCEAT_DETAIL == 1 && fine > 0.0) {
         d -= (1.0 - tex(s + vec2(7.0, 29.0), 1.0).a) * 0.42 * LUCEAT_ERODE * soft * fine;
@@ -219,10 +221,14 @@ void main() {
     }
     float warm = night ? 0.0 : (1.0 - smoothstep(0.05, 0.4, light.y)) * smoothstep(-0.12, 0.04, light.y);
     float mu = max(dot(dir, light), 0.0);
-    float silver = 0.92 + 1.0 * pow(mu, 6.0);
+    float g1 = 0.62;
+    float g2 = -0.25;
+    float phase = 0.55 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * mu, 1.5) * 0.25 + 0.45 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5) * 0.25;
+    float silver = 0.78 + 1.35 * phase;
 
-    vec3 lit = cloudTint.rgb * 1.08 * mix(vec3(1.0), vec3(1.3, 0.8, 0.5), warm * 0.85) * silver;
-    vec3 shade = mix(cloudTint.rgb, FogColor.rgb, 0.25) * 0.8 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
+    vec3 lit = cloudTint.rgb * 1.18 * mix(vec3(1.0), vec3(1.3, 0.8, 0.5), warm * 0.85) * silver;
+    vec3 sky = mix(FogColor.rgb, vec3(0.52, 0.66, 0.98), 0.45 * (1.0 - 0.8 * LUCEAT_FLAT));
+    vec3 shade = cloudTint.rgb * sky * 0.8 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
 
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + CloudCam.y);
     float span = tMax - tMin;
@@ -268,9 +274,12 @@ void main() {
                 vec3 q = p + light * 5.0;
                 od = mix(od, lite(camera + q.xz, q.y - base, k) * reachAll * 1.6, spare);
             }
-            float shadow = 0.15 + 0.85 * exp(-od * SIGMA * 0.8);
+            float beer = exp(-od * SIGMA * 0.5);
+            float shadow = 0.06 + 0.94 * (0.72 * beer + 0.28 * sqrt(beer));
+            float far = smoothstep(500.0, 2800.0, t);
+            shadow = mix(shadow, max(shadow, 0.8), far);
             float h = clamp((height - k.base) / max(k.top - k.base, 1.0), 0.0, 1.0);
-            float under = mix(0.78, 1.0, smoothstep(0.0, 0.55, h));
+            float under = mix(mix(0.66, 1.0, smoothstep(0.0, 0.5, h)), 1.0, far);
             vec3 colour = mix(shade, lit, shadow) * under * (0.92 + 0.16 * k.cover);
             if (height < k.base) {
                 colour = mix(colour, vec3(dot(colour, vec3(0.333))) * mix(vec3(0.92, 0.97, 1.05), vec3(1.1), CloudRain.y), 0.55);
