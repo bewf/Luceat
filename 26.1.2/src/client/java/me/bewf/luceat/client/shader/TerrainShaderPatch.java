@@ -1281,26 +1281,32 @@ public final class TerrainShaderPatch {
 			                float expected = float(vanillaReach) - (gap.x + gap.y + gap.z) - 1.0;
 			                strength *= mix(1.0, vanillaOpen, smoothstep(0.0, 2.0, expected));
 			            }
-#ifdef LUCEAT_RAYS
-			            bool shadowAny = shadowFade > 0.01 && !noShadow;
-			            bool storedOn = shadowAny && stored >= 0;
-			            vec3 kept = vec3(1.0);
-			            if (storedOn) {
-			                kept = luceatCached(pos, normal, light.xyz, stored);
-			            } else if (shadowAny && probes < probeCap && curved * max(tint.r, max(tint.g, tint.b)) * strength > 0.025) {
-			                probes++;
-			                kept = vec3(luceatProbe(pos, normal, light.xyz, dist));
-			            }
-#endif
 			            if (placed && level > 0.0) {
 			                placedCover += basis;
 			            }
+			            float tintPeak = max(tint.r, max(tint.g, tint.b));
+			            float power = 0.0;
 			            if (level > 0.0 && facing > 0.0) {
 			                float lambert = mix(1.0, 0.4 + 0.6 * clamp(dot(luceatBumped, dirToLight), 0.0, 1.0), u_LuceatOptions.y);
-			                float power = curved * lambert * facing * strength * luceatAim(shape, -toLight);
+			                power = curved * lambert * facing * strength * luceatAim(shape, -toLight);
+			            }
+#ifdef LUCEAT_RAYS
+			            bool shadowAny = shadowFade > 0.01 && !noShadow;
+			            bool directShadowed = shadowAny && power * u_LuceatState.z * fade * tintPeak > 0.02;
+			            vec3 kept = vec3(1.0);
+			            if (directShadowed || (shadowAny && bounceLevel > 0.0 && ndotl < 0.6)) {
+			                if (stored >= 0) {
+			                    kept = luceatCached(pos, normal, light.xyz, stored);
+			                } else if (probes < probeCap && curved * tintPeak * strength > 0.025) {
+			                    probes++;
+			                    kept = vec3(luceatProbe(pos, normal, light.xyz, dist));
+			                }
+			            }
+#endif
+			            if (level > 0.0 && facing > 0.0) {
 			                vec3 visible = vec3(1.0);
 #ifdef LUCEAT_RAYS
-			                if (shadowAny && power * u_LuceatState.z * fade * max(tint.r, max(tint.g, tint.b)) > 0.02) {
+			                if (directShadowed) {
 			                    visible = mix(vec3(1.0), kept, u_LuceatOptions.z * shadowFade);
 			                }
 #endif
