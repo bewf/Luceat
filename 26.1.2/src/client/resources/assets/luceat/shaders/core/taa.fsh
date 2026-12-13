@@ -50,7 +50,7 @@ void main() {
     vec3 current = texture(CurrentSampler, texCoord).rgb;
     float depth = texture(DepthSampler, texCoord).r;
     float ndcDepth = Params.w > 0.5 ? depth : depth * 2.0 - 1.0;
-    vec4 rel = InvViewProj * vec4(texCoord * 2.0 - 1.0 - Jitter.xy, ndcDepth, 1.0);
+    vec4 rel = InvViewProj * vec4(texCoord * 2.0 - 1.0, ndcDepth, 1.0);
     vec3 point = rel.xyz / rel.w;
     bool sky = depth >= 0.99999;
     bool handheld = length(point) < 0.9;
@@ -58,7 +58,7 @@ void main() {
     vec2 prevUv = texCoord;
     if (!handheld) {
         vec4 prevClip = PrevViewProj * vec4(sky ? point : point + CameraDelta.xyz, 1.0);
-        prevUv = (prevClip.xy / prevClip.w + Jitter.zw) * 0.5 + 0.5;
+        prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
     }
 
     vec3 cur = toYcc(current);
