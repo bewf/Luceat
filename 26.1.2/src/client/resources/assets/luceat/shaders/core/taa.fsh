@@ -25,6 +25,27 @@ vec3 fromYcc(vec3 c) {
     return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
+vec3 historyAt(vec2 uv) {
+    vec2 samplePos = uv * Size.zw;
+    vec2 base = floor(samplePos - 0.5) + 0.5;
+    vec2 f = samplePos - base;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 mid = (base + w2 / w12) * Size.xy;
+    vec2 lo = (base - 1.0) * Size.xy;
+    vec2 hi = (base + 2.0) * Size.xy;
+    vec3 sum = texture(HistorySampler, mid).rgb * (w12.x * w12.y)
+        + texture(HistorySampler, vec2(lo.x, mid.y)).rgb * (w0.x * w12.y)
+        + texture(HistorySampler, vec2(hi.x, mid.y)).rgb * (w3.x * w12.y)
+        + texture(HistorySampler, vec2(mid.x, lo.y)).rgb * (w12.x * w0.y)
+        + texture(HistorySampler, vec2(mid.x, hi.y)).rgb * (w12.x * w3.y);
+    float total = w12.x * w12.y + (w0.x + w3.x) * w12.y + w12.x * (w0.y + w3.y);
+    return sum / total;
+}
+
 #ifdef LUCEAT_PRESENT
 
 void main() {
@@ -88,7 +109,7 @@ void main() {
     hi = max(cur, max(max(n0, n1), max(n2, n3)));
 #endif
 
-    vec3 history = toYcc(texture(HistorySampler, prevUv).rgb);
+    vec3 history = toYcc(historyAt(prevUv));
     history = clamp(history, lo, hi);
 
     float speed = length((prevUv - texCoord) * Size.zw);
