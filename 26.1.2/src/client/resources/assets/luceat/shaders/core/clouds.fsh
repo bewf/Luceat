@@ -226,14 +226,14 @@ void main() {
     float phase = 0.55 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * mu, 1.5) * 0.25 + 0.45 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5) * 0.25;
     float silver = 0.78 + 1.35 * phase;
 
-    vec3 lit = cloudTint.rgb * 1.18 * mix(vec3(1.0), vec3(1.3, 0.8, 0.5), warm * 0.85) * silver;
-    vec3 sky = mix(FogColor.rgb, vec3(0.52, 0.66, 0.98), 0.45 * (1.0 - 0.8 * LUCEAT_FLAT));
+    vec3 lit = cloudTint.rgb * 1.18 * mix(vec3(1.0), vec3(1.0, 0.74, 0.5), warm * 0.85) * (1.0 - 0.07 * warm) * silver;
+    vec3 sky = mix(FogColor.rgb, vec3(0.52, 0.66, 0.98), 0.45 * (1.0 - 0.8 * LUCEAT_FLAT) * (1.0 - 0.75 * warm));
     vec3 shade = cloudTint.rgb * sky * 0.8 * mix(vec3(1.0), vec3(0.78, 0.72, 1.05), warm * 0.55);
 
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + CloudCam.y);
     float span = tMax - tMin;
     float budget = float(LUCEAT_STEPS) * clamp(SLAB / 70.0, 1.0, 1.6) * mix(1.0, 0.5, smoothstep(300.0, 2400.0, tMin));
-    int steps = int(clamp(span / 9.0, 4.0, budget));
+    int steps = int(clamp(span / (LUCEAT_FLAT > 0.3 ? 5.0 : 9.0), LUCEAT_FLAT > 0.3 ? 6.0 : 4.0, max(budget, LUCEAT_FLAT > 0.3 ? 6.0 : 4.0)));
     float transmittance = 1.0;
     vec3 accum = vec3(0.0);
     float first = -1.0;
@@ -276,13 +276,13 @@ void main() {
             }
             float beer = exp(-od * SIGMA * 0.5);
             float shadow = 0.06 + 0.94 * (0.72 * beer + 0.28 * sqrt(beer));
-            float far = smoothstep(500.0, 2800.0, t);
+            float far = smoothstep(250.0, 1800.0, t);
             shadow = mix(shadow, max(shadow, 0.8), far);
             float h = clamp((height - k.base) / max(k.top - k.base, 1.0), 0.0, 1.0);
             float under = mix(mix(0.66, 1.0, smoothstep(0.0, 0.5, h)), 1.0, far);
             vec3 colour = mix(shade, lit, shadow) * under * (0.92 + 0.16 * k.cover);
             if (height < k.base) {
-                colour = mix(colour, vec3(dot(colour, vec3(0.333))) * mix(vec3(0.92, 0.97, 1.05), vec3(1.1), CloudRain.y), 0.55);
+                colour = mix(colour, vec3(dot(colour, vec3(0.333))) * mix(mix(vec3(0.92, 0.97, 1.05), vec3(1.08, 0.95, 0.95), warm), vec3(1.1), CloudRain.y), 0.55);
             }
             float absorbed = 1.0 - exp(-d * SIGMA * stride);
             accum += transmittance * absorbed * colour;
