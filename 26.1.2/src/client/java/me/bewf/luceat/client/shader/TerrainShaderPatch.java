@@ -257,6 +257,7 @@ public final class TerrainShaderPatch {
 
 			in vec3 v_LuceatPos;
 			in vec4 v_LuceatBase;
+			in float v_LuceatLevel;
 
 			@UBO@
 
@@ -1153,9 +1154,16 @@ public final class TerrainShaderPatch {
 			    return mix(rgb, haze, clamp(1.0 - exp(-optical), 0.0, 0.85));
 			}
 
+			float luceatBlockBrightness(float level) {
+			    float x = clamp(level * 0.0666667, 0.0, 1.0);
+			    return x / (4.0 - 3.0 * x);
+			}
+
 			vec3 luceatFinish(vec3 total, float placedCover, vec3 blockPart, float fade) {
 			    float coverage = smoothstep(0.0, 0.03, placedCover * fade);
-			    return luceatSoft(total, u_LuceatState.w) * fade - blockPart * (u_LuceatOptions.w * coverage);
+			    float shown = 15.0 * clamp(4.0 * placedCover / (1.0 + 3.0 * placedCover), 0.0, 1.0);
+			    float accounted = luceatBlockBrightness(shown + 3.0) / max(luceatBlockBrightness(v_LuceatLevel), 1.0e-3);
+			    return luceatSoft(total, u_LuceatState.w) * fade - blockPart * (u_LuceatOptions.w * coverage * min(accounted, 1.0));
 			}
 
 			vec3 luceatLight(vec3 pos, vec3 normal, vec4 vertexColor, vec4 baseColor) {
@@ -1459,9 +1467,9 @@ public final class TerrainShaderPatch {
 			.replace("@RIVERSPAN@", RiverMap.SIZE * RiverMap.STEP + ".0")
 			.replace("@RIVER@", RiverMap.SAMPLER)
 			.replace("@RIVERORIGIN@", RiverMap.ORIGIN);
-		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;" + water);
+		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;\nout float v_LuceatLevel;" + water);
 		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    position += luceatWind(position, _vert_tex_light_coord.y);\n    v_LuceatPos = position;");
-		return replaceOnce(patched, "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);", "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);\n    v_LuceatBase = _vert_color * texture(u_LightTex, vec2(0.0, _vert_tex_light_coord.y));");
+		return replaceOnce(patched, "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);", "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);\n    v_LuceatBase = _vert_color * texture(u_LightTex, vec2(0.0, _vert_tex_light_coord.y));\n    v_LuceatLevel = clamp(_vert_tex_light_coord.x * 16.0 - 0.5, 0.0, 15.0);");
 	}
 
 	private static String patchFragment(String source) {
