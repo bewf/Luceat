@@ -174,6 +174,16 @@ public final class PlacedLights {
 		return SECTIONS.size();
 	}
 
+	public static void markDirty(BlockPos pos, BlockState before, BlockState after) {
+		if (before.isSolidRender() == after.isSolidRender()
+			&& before.getFluidState().isEmpty() == after.getFluidState().isEmpty()
+			&& BlockRules.emission(before) <= 0
+			&& BlockRules.emission(after) <= 0) {
+			return;
+		}
+		markDirty(pos);
+	}
+
 	public static void markDirty(BlockPos pos) {
 		long section = key(Math.floorDiv(pos.getX(), SECTION), Math.floorDiv(pos.getY(), SECTION), Math.floorDiv(pos.getZ(), SECTION));
 		dirty.add(section);
