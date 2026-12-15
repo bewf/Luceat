@@ -15,61 +15,99 @@ in float cylindricalVertexDistance;
 #define LUCEAT_DEPTH 0.8
 #endif
 
-const int DUST_LAYERS = 7;
+const int STAR_LAYERS = 4;
+const int DUST_LAYERS = 6;
 const float DEEPEST = 3.0;
-const float RISE = 0.035;
+const float TURN = 6.2831853 / 1200.0;
+const float RISE_CYCLES = 24.0;
 
 float dustHash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-vec3 dustLayer(vec3 world, vec3 ray, float facing, vec3 axis, float seconds, int index) {
-    float k = float(index);
-    float cycle = seconds * RISE + (k + 0.37 * dustHash(vec2(k, 2.0))) / float(DUST_LAYERS);
-    float epoch = floor(cycle);
-    float age = fract(cycle);
-    float fade = smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(0.72, 1.0, age));
-    float depth = 0.05 + LUCEAT_DEPTH * DEEPEST * (1.0 - age);
+vec2 planeOf(vec3 v, vec3 axis) {
+    return axis.y > 0.5 ? v.xz : (axis.x > 0.5 ? v.zy : v.xy);
+}
+
+float rayMiss(vec2 off, vec2 rayPlane) {
+    float along = dot(rayPlane, off);
+    return max(dot(off, off) - along * along, 0.0);
+}
+
+vec3 starLayer(vec3 world, vec3 ray, float facing, vec3 axis, float seconds, float depth, float cell, float radius, float seed) {
     vec3 hit = world + ray * (depth / facing);
-    vec2 plane = axis.y > 0.5 ? hit.xz : (axis.x > 0.5 ? hit.zy : hit.xy);
-    float cell = 0.85 + 0.6 * dustHash(vec2(k, 5.0));
-    vec2 p = plane + vec2(k * 7.31 + 1.3 * sin(seconds * 0.06 + k), k * 3.77 + epoch * 5.13 + 1.1 * cos(seconds * 0.05 + k * 1.7));
-    vec2 id = floor(p / cell);
-    vec2 local = fract(p / cell);
-    float pick = dustHash(id + vec2(epoch * 13.7, k * 17.3));
-    if (pick < 0.82) {
+    vec2 p = planeOf(hit, axis) / cell + vec2(seed * 7.31, seed * 3.77);
+    float sway = seconds * TURN * 3.0;
+    p += 0.2 * vec2(sin(sway + seed), cos(sway * 2.0 + seed * 1.7));
+    vec2 id = floor(p);
+    vec2 local = fract(p);
+    float pick = dustHash(id + seed * 13.1);
+    if (pick > 0.28) {
         return vec3(0.0);
     }
     vec2 spot = vec2(0.2 + 0.6 * dustHash(id * 1.7 + 3.1), 0.2 + 0.6 * dustHash(id * 2.3 + 7.7));
-    spot += 0.1 * vec2(sin(seconds * 0.5 + pick * 40.0), cos(seconds * 0.4 + pick * 30.0));
-    float radius = 0.05 * (0.6 + 0.8 * dustHash(id * 3.1 + 1.3)) * mix(1.0, 0.6, 1.0 - age);
     vec2 off = (local - spot) * cell;
-    float distSq = dot(off, off);
-    float core = exp(-distSq / (radius * radius) * 2.5);
-    float halo = 0.12 * exp(-distSq / (radius * radius * 12.0));
-    vec3 tint = mix(vec3(0.5, 1.0, 0.88), vec3(0.78, 0.7, 1.0), dustHash(id * 4.7 + 9.1));
-    float twinkle = 0.8 + 0.2 * sin(seconds * (0.6 + 1.2 * pick) + pick * 50.0);
-    return tint * (core + halo) * twinkle * fade * (1.0 - 0.5 * (1.0 - age)) * 0.9;
+    float miss = rayMiss(off, planeOf(ray, axis));
+    float r2 = radius * radius;
+    float mag = dustHash(id * 3.9 + 1.7);
+    mag = 0.25 + 0.75 * mag * mag;
+    float reach = 0.19 * cell;
+    float window = pow(max(1.0 - dot(off, off) / (reach * reach), 0.0), 2.0);
+    float core = exp(-miss / r2 * 2.5);
+    float halo = 0.1 * pow(max(1.0 - miss / (reach * reach), 0.0), 2.0);
+    vec3 tint = mix(vec3(0.55, 0.95, 1.0), vec3(0.8, 0.72, 1.0), dustHash(id * 4.7 + 9.1));
+    float rate = 40.0 + floor(60.0 * dustHash(id + 21.0));
+    float twinkle = 0.7 + 0.3 * sin(seconds * TURN * rate + pick * 90.0);
+    float grazing = smoothstep(0.08, 0.3, facing);
+    return tint * (core + halo) * window * mag * twinkle * grazing * 0.8;
 }
 
-float mistNoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = dustHash(i);
-    float b = dustHash(i + vec2(1.0, 0.0));
-    float c = dustHash(i + vec2(0.0, 1.0));
-    float d = dustHash(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-vec3 mistLayer(vec3 world, vec3 ray, float facing, vec3 axis, float seconds, float depth, float scale, float speed, float seed) {
+vec3 dustLayer(vec3 world, vec3 ray, float facing, vec3 axis, float seconds, int index) {
+    float k = float(index);
+    float cycle = GameTime * RISE_CYCLES + (k + 0.37 * dustHash(vec2(k, 2.0))) / float(DUST_LAYERS);
+    float epoch = mod(floor(cycle), RISE_CYCLES);
+    float age = fract(cycle);
+    float fade = smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.7, 1.0, age));
+    float depth = 0.05 + LUCEAT_DEPTH * DEEPEST * (1.0 - age);
     vec3 hit = world + ray * (depth / facing);
-    vec2 plane = axis.y > 0.5 ? hit.xz : (axis.x > 0.5 ? hit.zy : hit.xy);
-    vec2 drift = vec2(cos(seed * 2.1), sin(seed * 1.3)) * seconds * speed;
-    float n = mistNoise(plane * scale + drift + seed * 11.0);
-    n = smoothstep(0.35, 0.95, n);
-    vec3 tint = mix(vec3(0.02, 0.1, 0.1), vec3(0.07, 0.04, 0.14), mistNoise(plane * scale * 0.5 - drift + seed * 5.0));
+    float cell = 1.0 + 0.4 * dustHash(vec2(k, 5.0));
+    float sway = seconds * TURN * 2.0;
+    vec2 p = planeOf(hit, axis) + vec2(k * 7.31 + 0.9 * sin(sway + k), k * 3.77 + epoch * 5.13 + 0.9 * cos(sway + k * 1.7));
+    vec2 id = floor(p / cell);
+    vec2 local = fract(p / cell);
+    float pick = dustHash(id + vec2(epoch * 13.7, k * 17.3));
+    if (pick > 0.3) {
+        return vec3(0.0);
+    }
+    vec2 spot = vec2(0.2 + 0.6 * dustHash(id * 1.7 + 3.1), 0.2 + 0.6 * dustHash(id * 2.3 + 7.7));
+    vec2 off = (local - spot) * cell;
+    float radius = 0.06 * (0.6 + 0.8 * dustHash(id * 3.1 + 1.3));
+    float miss = rayMiss(off, planeOf(ray, axis));
+    float reach = 0.19 * cell;
+    float window = pow(max(1.0 - dot(off, off) / (reach * reach), 0.0), 2.0);
+    float core = exp(-miss / (radius * radius) * 2.5);
+    float halo = 0.14 * pow(max(1.0 - miss / (reach * reach), 0.0), 2.0);
+    vec3 tint = mix(vec3(0.5, 1.0, 0.88), vec3(0.78, 0.7, 1.0), dustHash(id * 4.7 + 9.1));
+    float twinkle = 0.8 + 0.2 * sin(seconds * TURN * (50.0 + floor(50.0 * pick)) + pick * 50.0);
+    float grazing = smoothstep(0.08, 0.3, facing);
+    return tint * (core + halo) * window * twinkle * fade * (1.0 - 0.4 * (1.0 - age)) * grazing * 0.9;
+}
+
+float wisp(vec2 p, float seed, float phase) {
+    vec2 q = p + 0.7 * vec2(sin(p.y * 0.75 + phase + seed), cos(p.x * 0.65 - phase * 2.0 + seed * 2.3));
+    float a = sin(dot(q, vec2(0.8, 0.6)) * 1.2 + phase * 3.0 + seed);
+    float b = sin(dot(q, vec2(-0.6, 0.8)) * 1.7 - phase * 2.0 + seed * 1.9);
+    float c = sin(dot(q, vec2(0.28, -0.96)) * 2.7 + phase + seed * 3.3);
+    return 0.5 + 0.5 * (0.5 * a + 0.32 * b + 0.18 * c);
+}
+
+vec3 mistLayer(vec3 world, vec3 ray, float facing, vec3 axis, float seconds, float depth, float scale, float seed) {
+    vec3 hit = world + ray * (depth / facing);
+    vec2 p = planeOf(hit, axis) * scale + seed * 11.0;
+    float phase = seconds * TURN * 6.0;
+    float n = smoothstep(0.4, 0.95, wisp(p, seed, phase));
+    float hue = wisp(p * 0.5 + 3.7, seed + 4.0, -phase);
+    vec3 tint = mix(vec3(0.05, 0.2, 0.2), vec3(0.15, 0.07, 0.3), hue);
     return tint * n;
 }
 
@@ -90,8 +128,12 @@ void main() {
     float slope = 1.0 - facing;
     color += vec3(0.02, 0.12, 0.11) * slope * slope * 0.55;
     float deep = LUCEAT_DEPTH * DEEPEST;
-    color += mistLayer(world, ray, facing, axis, seconds, deep * 0.35, 0.55, 0.012, 1.0) * 0.55;
-    color += mistLayer(world, ray, facing, axis, seconds, deep * 0.8, 0.4, 0.008, 2.0) * 0.45;
+    color += mistLayer(world, ray, facing, axis, seconds, deep * 0.35, 1.3, 1.0) * 0.55;
+    color += mistLayer(world, ray, facing, axis, seconds, deep * 0.8, 0.9, 2.0) * 0.45;
+    for (int i = 0; i < STAR_LAYERS; i++) {
+        float f = float(i);
+        color += starLayer(world, ray, facing, axis, seconds, deep * (0.2 + 0.26 * f), 0.34 + 0.07 * f, 0.016 + 0.002 * f, f + 1.0);
+    }
     for (int i = 0; i < DUST_LAYERS; i++) {
         color += dustLayer(world, ray, facing, axis, seconds, i);
     }
