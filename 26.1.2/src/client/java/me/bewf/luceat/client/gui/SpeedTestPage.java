@@ -1,12 +1,14 @@
 package me.bewf.luceat.client.gui;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
 import me.bewf.luceat.client.compat.RenderBackend;
+import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.gui.glass.Glass;
 import me.bewf.luceat.client.gui.glass.Icons;
 import me.bewf.luceat.client.gui.glass.Paint;
@@ -16,12 +18,35 @@ import me.bewf.luceat.client.gui.glass.Texts;
 import me.bewf.luceat.client.gui.setting.Cost;
 import me.bewf.luceat.client.gui.setting.LuceatSettings;
 import me.bewf.luceat.client.gui.setting.Setting;
+import me.bewf.luceat.client.light.Stats;
 
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class SpeedTestPage {
-	private record Row(String label, String section, float millis, float percent, boolean rebuilds, String shares) {
+	private record Row(String label, String section, float millis, float percent, boolean rebuilds, String shares, float cpu, boolean unsure, boolean above) {
+		String detail() {
+			List<String> parts = new ArrayList<>();
+			if (unsure) {
+				parts.add("within noise");
+			}
+			if (above) {
+				parts.add("bigger than the whole mod");
+			}
+			if (cpu >= 0.05F) {
+				parts.add(String.format(Locale.ROOT, "CPU %.2f ms", cpu));
+			}
+			if (rebuilds && percent >= 2.5F) {
+				parts.add("rebuilds shadows");
+			}
+			if (shares != null) {
+				parts.add(shares);
+			}
+			return String.join(", ", parts);
+		}
 	}
 
 	private static final Surface.Role BODY = Surface.Role.BODY;
@@ -32,6 +57,10 @@ public final class SpeedTestPage {
 	private static List<Row> last = List.of();
 	private static Row lastMod;
 	private static String stoppedNote = "";
+	private static float[] lastStages;
+	private static double lastNoise;
+	private static double lastDrift;
+	private static boolean lastChecked;
 
 	private final PerfTest perf = new PerfTest();
 	private final List<String> skipped = new ArrayList<>();
@@ -99,6 +128,11 @@ public final class SpeedTestPage {
 			}
 		}
 		queue.sort(Comparator.comparing((Setting setting) -> !setting.id().equals("Luceat")));
+		all.stream().filter(setting -> setting.id().equals("Luceat")).findFirst().ifPresent(setting -> {
+			if (queue.size() > 1) {
+				queue.add(setting);
+			}
+		});
 		perf.forget();
 		skipped.clear();
 		total = queue.size();
@@ -119,6 +153,7 @@ public final class SpeedTestPage {
 		}
 		while (!queue.isEmpty()) {
 			Setting setting = queue.remove(0);
+			perf.checking(queue.isEmpty() && total > 1 && setting.id().equals("Luceat"));
 			perf.start(setting);
 			if (perf.running()) {
 				return;
@@ -148,6 +183,10 @@ public final class SpeedTestPage {
 		running = false;
 		last = settingRows();
 		lastMod = modRow();
+		lastStages = perf.stages();
+		lastNoise = perf.noiseFloor();
+		lastChecked = perf.baselineChecked();
+		lastDrift = perf.baselineDrift();
 		note = skipped.isEmpty() ? "" : "Skipped: " + String.join(", ", skipped);
 	}
 
@@ -155,7 +194,7 @@ public final class SpeedTestPage {
 		for (Setting setting : all) {
 			PerfTest.Result result = perf.result(setting);
 			if (result != null && setting.id().equals("Luceat")) {
-				return new Row("Luceat", setting.section(), result.millis(), result.percent(), false, null);
+				return new Row("Luceat", setting.section(), result.millis(), result.percent(), false, null, result.cpu(), false, false);
 			}
 		}
 		return null;
@@ -163,10 +202,13 @@ public final class SpeedTestPage {
 
 	private List<Row> settingRows() {
 		List<Row> rows = new ArrayList<>();
+		Row whole = modRow();
+		float wholeMillis = whole == null ? Float.MAX_VALUE : whole.millis() * 1.05F;
 		for (Setting setting : all) {
 			PerfTest.Result result = perf.result(setting);
 			if (result != null && !setting.id().equals("Luceat")) {
-				rows.add(new Row(setting.label(), setting.section(), result.millis(), result.percent(), setting.rebuildsShadows(), null));
+				boolean above = result.millis() > wholeMillis && result.percent() >= 2.5F;
+				rows.add(new Row(setting.label(), setting.section(), result.millis(), result.percent(), setting.rebuildsShadows(), null, result.cpu(), result.unsure(), above));
 			}
 		}
 		rows.sort(Comparator.comparingDouble((Row row) -> row.percent()).reversed());
@@ -183,7 +225,7 @@ public final class SpeedTestPage {
 				}
 			}
 			if (closest != null) {
-				rows.set(i, new Row(row.label(), row.section(), row.millis(), row.percent(), row.rebuilds(), "Shares its cost with " + closest.label()));
+				rows.set(i, new Row(row.label(), row.section(), row.millis(), row.percent(), row.rebuilds(), "Shares its cost with " + closest.label(), row.cpu(), row.unsure(), row.above()));
 			}
 		}
 		return rows;
@@ -365,6 +407,17 @@ public final class SpeedTestPage {
 			}
 			Glass.right(s, BODY, cost.label(), bx0 - 10, by - 3, cost.colour());
 			ty += 44;
+			String cpuText = stageLine(running ? perf.stages() : lastStages, 3);
+			if (cpuText != null) {
+				s.text(BODY, Glass.fit(s, BODY, cpuText, x1 - x0), x0, ty - 6, Glass.MUTED);
+				ty += 14;
+			}
+			if (!running) {
+				boolean moved = lastChecked && Math.abs(lastDrift) > 0.15;
+				s.text(BODY, Glass.fit(s, BODY, trustLine(), x1 - x0), x0, ty - 6, moved ? Glass.WARN : Glass.MUTED);
+				ty += 14;
+			}
+			ty += 4;
 		}
 
 		if (!running && !rows.isEmpty() && rows.get(0).percent() >= 2.5F) {
@@ -403,8 +456,9 @@ public final class SpeedTestPage {
 			int cy = ry + 12;
 			String label = row.label();
 			s.text(BODY, Glass.fit(s, BODY, label, labelWidth), x0 + 4, cy - 4, hot ? Glass.TEXT : Glass.SOFT);
-			if (row.shares() != null) {
-				s.text(Surface.Role.SMALL, Glass.fit(s, Surface.Role.SMALL, row.shares(), labelWidth + 40), x0 + 4, ry + 19, Glass.MUTED);
+			String detail = row.detail();
+			if (!detail.isEmpty()) {
+				s.text(Surface.Role.SMALL, Glass.fit(s, Surface.Role.SMALL, detail, labelWidth + 40), x0 + 4, ry + 19, row.unsure() || row.above() ? Glass.WARN : Glass.MUTED);
 			}
 			int bx0 = x0 + 4 + labelWidth + 10;
 			int bx1 = x1 - valueWidth - 12;
@@ -457,6 +511,87 @@ public final class SpeedTestPage {
 		return lastMod == null ? null : String.format(Locale.ROOT, "Whole mod: %.2f ms per frame, %.1f%% of a frame", lastMod.millis(), lastMod.percent());
 	}
 
+	private static String stageLine(float[] stages, int limit) {
+		if (stages == null) {
+			return null;
+		}
+		float sum = 0.0F;
+		Integer[] order = new Integer[stages.length];
+		for (int i = 0; i < stages.length; i++) {
+			sum += stages[i];
+			order[i] = i;
+		}
+		Arrays.sort(order, (a, b) -> Float.compare(stages[b], stages[a]));
+		StringBuilder line = new StringBuilder(String.format(Locale.ROOT, "CPU work %.2f ms per frame", sum));
+		String joiner = ": ";
+		for (int i = 0; i < Math.min(limit, order.length); i++) {
+			if (stages[order[i]] < 0.01F) {
+				break;
+			}
+			line.append(joiner).append(Stats.NAMES[order[i]]).append(String.format(Locale.ROOT, " %.2f", stages[order[i]]));
+			joiner = ", ";
+		}
+		return line.toString();
+	}
+
+	private static String trustLine() {
+		if (lastChecked && Math.abs(lastDrift) > 0.15) {
+			return String.format(Locale.ROOT, "Frame time moved %.0f%% during the test, so small rows are unreliable. Run it again.", Math.abs(lastDrift) * 100.0);
+		}
+		return String.format(Locale.ROOT, "Noise about %.2f ms. Rows marked within noise are not reliable.", lastNoise);
+	}
+
+	private static String versionOf(String id) {
+		return FabricLoader.getInstance().getModContainer(id).map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("not installed");
+	}
+
+	private static List<String> environmentLines() {
+		Minecraft minecraft = Minecraft.getInstance();
+		Options options = minecraft.options;
+		LuceatConfig config = LuceatConfig.get();
+		List<String> lines = new ArrayList<>();
+		lines.add(String.format(Locale.ROOT, "Minecraft %s: render distance %d, simulation distance %d, max fps %d, vsync %s, GUI scale %d", versionOf("minecraft"), options.renderDistance().get(), options.simulationDistance().get(), options.framerateLimit().get(), options.enableVsync().get() ? "on" : "off", Math.round(minecraft.getWindow().getGuiScale())));
+		lines.add(String.format(Locale.ROOT, "Luceat %s: preset %s, anti-aliasing %s, shadows %s, light spreading %s", versionOf("luceat"), config.preset.isEmpty() ? "custom" : config.preset, config.antiAliasing, config.shadows ? "on" : "off", config.lightSpread ? "on" : "off"));
+		lines.add(String.format(Locale.ROOT, "Sodium %s, Iris %s", versionOf("sodium"), versionOf("iris")));
+		List<String> mods = new ArrayList<>();
+		for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+			String id = mod.getMetadata().getId();
+			if (mod.getContainingMod().isPresent() || id.equals("minecraft") || id.equals("java") || id.equals("fabricloader") || id.startsWith("fabric-")) {
+				continue;
+			}
+			mods.add(id + " " + mod.getMetadata().getVersion().getFriendlyString());
+		}
+		mods.sort(String.CASE_INSENSITIVE_ORDER);
+		lines.add("Mods (" + mods.size() + "): " + String.join(", ", mods));
+		return lines;
+	}
+
+	private static List<String> extraLines() {
+		List<String> lines = new ArrayList<>();
+		Minecraft minecraft = Minecraft.getInstance();
+		lines.add(String.format(Locale.ROOT, "Scene: %d lights, %dx%d", Stats.lights(), minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight()));
+		String cpuText = stageLine(lastStages, Stats.NAMES.length);
+		if (cpuText != null) {
+			lines.add(cpuText);
+		}
+		lines.add(trustLine());
+		int above = 0;
+		for (Row row : last) {
+			if (row.above()) {
+				above++;
+			}
+		}
+		if (above > 0) {
+			lines.add(above + (above == 1 ? " row is" : " rows are") + " bigger than the whole mod. They overlap with other rows or sit inside the noise.");
+		}
+		return lines;
+	}
+
+	private static String rowLine(int number, Row row) {
+		String detail = row.detail();
+		return String.format(Locale.ROOT, "%d. %s (%s): %.2f ms, %.1f%%", number, row.label(), row.section(), row.millis(), row.percent()) + (detail.isEmpty() ? "" : " [" + detail + "]");
+	}
+
 	public static List<String> chatReport() {
 		List<String> lines = new ArrayList<>();
 		if (last.isEmpty()) {
@@ -469,10 +604,10 @@ public final class SpeedTestPage {
 		if (modLine() != null) {
 			lines.add(modLine());
 		}
+		lines.addAll(extraLines());
 		int count = Math.min(8, last.size());
 		for (int i = 0; i < count; i++) {
-			Row row = last.get(i);
-			lines.add(String.format(Locale.ROOT, "%d. %s (%s): %.2f ms, %.1f%%", i + 1, row.label(), row.section(), row.millis(), row.percent()));
+			lines.add(rowLine(i + 1, last.get(i)));
 		}
 		return lines;
 	}
@@ -483,9 +618,14 @@ public final class SpeedTestPage {
 		if (modLine() != null) {
 			text.append(modLine()).append('\n');
 		}
+		for (String line : environmentLines()) {
+			text.append(line).append('\n');
+		}
+		for (String line : extraLines()) {
+			text.append(line).append('\n');
+		}
 		for (int i = 0; i < last.size(); i++) {
-			Row row = last.get(i);
-			text.append(String.format(Locale.ROOT, "%d. %s (%s): %.2f ms, %.1f%%%n", i + 1, row.label(), row.section(), row.millis(), row.percent()));
+			text.append(rowLine(i + 1, last.get(i))).append('\n');
 		}
 		return text.toString();
 	}

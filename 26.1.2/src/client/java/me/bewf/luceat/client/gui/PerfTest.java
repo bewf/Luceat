@@ -5,9 +5,11 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.gui.setting.Cost;
 import me.bewf.luceat.client.gui.setting.Setting;
 import me.bewf.luceat.client.light.FrameClock;
+import me.bewf.luceat.client.light.Stats;
 import me.bewf.luceat.client.light.TestLoad;
 import me.bewf.luceat.client.shadow.ShadowCache;
 import me.bewf.luceat.client.shadow.ShadowVolume;
@@ -26,8 +28,9 @@ public final class PerfTest {
 	private static final int MAX_SAMPLE = 16;
 	private static final int SETTLE_FRAMES = 3;
 	private static final int STEPS = 3;
+	private static final String MOD = "Luceat";
 
-	public record Result(float millis, float percent, boolean faster) {
+	public record Result(float millis, float percent, boolean faster, float cpu, float noise, boolean unsure) {
 		public Cost cost() {
 			return Cost.fromShare(percent);
 		}
@@ -53,6 +56,18 @@ public final class PerfTest {
 	private int frames;
 	private final double[] window = new double[MAX_SAMPLE];
 	private final double[] levels = new double[STEPS];
+	private final double[] cpuLevels = new double[STEPS];
+	private final long[] stageMark = new long[Stats.NAMES.length];
+	private final float[] stages = new float[Stats.NAMES.length];
+	private final float[] heldFloats = new float[6];
+	private final boolean[] heldFlags = new boolean[3];
+	private boolean featuresHeld;
+	private boolean stagesKnown;
+	private boolean checking;
+	private long cpuMark;
+	private int clockMark;
+	private double firstScale;
+	private double lastScale;
 	private int windowCount;
 	private double reference;
 	private int attempt;
@@ -91,6 +106,93 @@ public final class PerfTest {
 	public void forget() {
 		results.clear();
 		reference = 0.0;
+		firstScale = 0.0;
+		lastScale = 0.0;
+		stagesKnown = false;
+	}
+
+	public void checking(boolean value) {
+		checking = value;
+	}
+
+	public float[] stages() {
+		return stagesKnown ? stages.clone() : null;
+	}
+
+	public double noiseFloor() {
+		double[] values = results.entrySet().stream()
+			.filter(entry -> !entry.getKey().id().equals(MOD))
+			.mapToDouble(entry -> entry.getValue().noise())
+			.sorted()
+			.toArray();
+		return values.length == 0 ? 0.0 : values[values.length / 2];
+	}
+
+	public boolean baselineChecked() {
+		return firstScale > 0.0 && lastScale > 0.0;
+	}
+
+	public double baselineDrift() {
+		return baselineChecked() ? (lastScale - firstScale) / firstScale : 0.0;
+	}
+
+	private void state(boolean high) {
+		target.useTestState(high);
+		if (target.id().equals(MOD)) {
+			features(high);
+		}
+	}
+
+	private void features(boolean on) {
+		LuceatConfig config = LuceatConfig.get();
+		if (on) {
+			if (featuresHeld) {
+				config.lightBounce = heldFloats[0];
+				config.shine = heldFloats[1];
+				config.windSway = heldFloats[2];
+				config.waterStyle = heldFloats[3];
+				config.portalDepth = heldFloats[4];
+				config.groundFog = heldFloats[5];
+				config.shadows = heldFlags[0];
+				config.sunShadows = heldFlags[1];
+				config.caustics = heldFlags[2];
+				featuresHeld = false;
+			}
+			return;
+		}
+		if (!featuresHeld) {
+			heldFloats[0] = config.lightBounce;
+			heldFloats[1] = config.shine;
+			heldFloats[2] = config.windSway;
+			heldFloats[3] = config.waterStyle;
+			heldFloats[4] = config.portalDepth;
+			heldFloats[5] = config.groundFog;
+			heldFlags[0] = config.shadows;
+			heldFlags[1] = config.sunShadows;
+			heldFlags[2] = config.caustics;
+			featuresHeld = true;
+		}
+		config.lightBounce = 0.0F;
+		config.shine = 0.0F;
+		config.windSway = 0.0F;
+		config.waterStyle = 0.0F;
+		config.portalDepth = 0.0F;
+		config.groundFog = 0.0F;
+		config.shadows = false;
+		config.sunShadows = false;
+		config.caustics = false;
+	}
+
+	private void mark() {
+		cpuMark = Stats.spent();
+		clockMark = FrameClock.count();
+		for (int i = 0; i < stageMark.length; i++) {
+			stageMark[i] = Stats.spent(i);
+		}
+	}
+
+	private double cpuPerFrame() {
+		return (Stats.spent() - cpuMark) / 1.0E6 / Math.max(1, FrameClock.count() - clockMark);
 	}
 
 	public void start(Setting setting) {
@@ -183,7 +285,7 @@ public final class PerfTest {
 	private void begin(long now) {
 		note = "";
 		snapshot = target.snapshot();
-		target.useTestState(false);
+		state(false);
 		applied(target);
 		TestLoad.set(true);
 		me.bewf.luceat.client.shader.VariantWatcher.hold(true);
@@ -198,6 +300,8 @@ public final class PerfTest {
 				target.restore(snapshot);
 				applied(target);
 			}
+			features(true);
+			checking = false;
 			snapshot = null;
 			phase = Phase.IDLE;
 			TestLoad.set(false);
@@ -251,6 +355,7 @@ public final class PerfTest {
 				frames = 0;
 				windowCount = 0;
 				phaseStart = now;
+				mark();
 			}
 			return;
 		}
@@ -264,12 +369,20 @@ public final class PerfTest {
 			return;
 		}
 		levels[step] = stats[0];
+		cpuLevels[step] = cpuPerFrame();
+		if (step == 1 && target.id().equals(MOD) && !checking) {
+			int fresh = Math.max(1, FrameClock.count() - clockMark);
+			for (int i = 0; i < stages.length; i++) {
+				stages[i] = (Stats.spent(i) - stageMark[i]) / 1.0E6F / fresh;
+			}
+			stagesKnown = true;
+		}
 		step++;
 		if (step >= STEPS) {
 			finishProbe(now);
 			return;
 		}
-		target.useTestState(step % 2 == 1);
+		state(step % 2 == 1);
 		applied(target);
 		rewarm(now);
 	}
@@ -284,7 +397,7 @@ public final class PerfTest {
 			attempt = 1;
 			firstDifference = difference;
 			step = 0;
-			target.useTestState(false);
+			state(false);
 			applied(target);
 			rewarm(now);
 			return;
@@ -293,14 +406,25 @@ public final class PerfTest {
 			difference = Math.min(difference, firstDifference);
 		}
 		double scale = Math.max(high, low);
-		if (target.id().equals("Luceat")) {
+		double cpu = Math.abs(cpuLevels[1] - (cpuLevels[0] + cpuLevels[2]) * 0.5);
+		boolean mod = target.id().equals(MOD);
+		boolean again = mod && checking;
+		checking = false;
+		if (again) {
+			lastScale = scale;
+		} else if (mod) {
 			reference = scale;
+			firstScale = scale;
 		}
 		double base = reference > 0.0 ? reference : scale;
 		float percent = (float) Math.min(100.0, difference / Math.max(base, 0.001) * 100.0);
 		target.restore(snapshot);
+		features(true);
 		applied(target);
-		results.put(target, new Result((float) difference, percent, high < low - Math.max(0.1, low * 0.02)));
+		if (!again) {
+			boolean unsure = !mod && difference <= drift * 1.5 + 0.1;
+			results.put(target, new Result((float) difference, percent, high < low - Math.max(0.1, low * 0.02), (float) cpu, (float) drift, unsure));
+		}
 		note = "";
 		phase = Phase.IDLE;
 		TestLoad.set(false);

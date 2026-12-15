@@ -11,6 +11,7 @@ public final class Stats {
 	public static final String[] NAMES = {"collecting lights", "shadow block map", "placed lights", "light grid", "light buffer", "light spreading", "shadow cache"};
 
 	private static final float[] millis = new float[NAMES.length];
+	private static final long[] totals = new long[NAMES.length];
 	private static float frame;
 	private static int lights;
 
@@ -20,6 +21,19 @@ public final class Stats {
 	public static void record(int stage, long nanos) {
 		float ms = nanos / 1.0E6F;
 		millis[stage] += (ms - millis[stage]) * 0.1F;
+		totals[stage] += nanos;
+	}
+
+	public static long spent(int stage) {
+		return totals[stage];
+	}
+
+	public static long spent() {
+		long sum = 0L;
+		for (long value : totals) {
+			sum += value;
+		}
+		return sum;
 	}
 
 	public static void frame(float ms, int lightCount) {
