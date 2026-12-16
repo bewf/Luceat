@@ -114,8 +114,11 @@ public abstract class Setting {
 	}
 
 	public boolean matches(String query) {
-		String lower = query.toLowerCase();
-		return label().toLowerCase().contains(lower) || label.toLowerCase().contains(lower) || help.toLowerCase().contains(lower) || section.toLowerCase().contains(lower);
+		return searchScore(query) > 0;
+	}
+
+	public int searchScore(String query) {
+		return SettingSearch.score(this, query);
 	}
 
 	public abstract String valueText();

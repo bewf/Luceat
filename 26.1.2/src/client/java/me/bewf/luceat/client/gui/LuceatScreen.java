@@ -128,6 +128,8 @@ public final class LuceatScreen extends Screen {
 	private final TextInput search = new TextInput(32);
 	private int[] locationRect;
 	private String blockHitsQuery = "";
+	private String scoredQuery = "";
+	private final Map<Setting, Integer> scores = new java.util.IdentityHashMap<>();
 	private int blockHitsCount;
 	private final List<String> undo = new ArrayList<>();
 	private PreviewPanel panel;
@@ -727,11 +729,27 @@ public final class LuceatScreen extends Screen {
 	private List<Setting> matches() {
 		List<Setting> result = new ArrayList<>();
 		String query = search.text().trim();
+		if (query.isEmpty()) {
+			for (Setting setting : settings) {
+				if (setting.visible()) {
+					result.add(setting);
+				}
+			}
+			return result;
+		}
+		if (!query.equals(scoredQuery)) {
+			scoredQuery = query;
+			scores.clear();
+			for (Setting setting : settings) {
+				scores.put(setting, setting.searchScore(query));
+			}
+		}
 		for (Setting setting : settings) {
-			if (setting.visible() && (query.isEmpty() || setting.matches(query))) {
+			if (setting.visible() && scores.getOrDefault(setting, 0) > 0) {
 				result.add(setting);
 			}
 		}
+		result.sort((a, b) -> Integer.compare(scores.getOrDefault(b, 0), scores.getOrDefault(a, 0)));
 		return result;
 	}
 
