@@ -68,8 +68,8 @@ void main() {
 
 void main() {
     vec2 px = Size.xy;
-    vec3 current = texture(CurrentSampler, texCoord).rgb;
-    float depth = texture(DepthSampler, texCoord).r;
+    vec2 jitterPx = Jitter.xy * 0.5 * Size.zw;
+    float depth = texture(DepthSampler, texCoord + Jitter.xy * 0.5).r;
     float ndcDepth = Params.w > 0.5 ? depth : depth * 2.0 - 1.0;
     vec4 rel = InvViewProj * vec4(texCoord * 2.0 - 1.0, ndcDepth, 1.0);
     vec3 point = rel.xyz / rel.w;
@@ -77,43 +77,64 @@ void main() {
     bool handheld = length(point) < 0.9;
 
     vec2 prevUv = texCoord;
-    if (!handheld) {
+    vec2 shift = jitterPx;
+    if (handheld) {
+        shift = vec2(0.0);
+    } else {
         vec4 prevClip = PrevViewProj * vec4(sky ? point : point + CameraDelta.xyz, 1.0);
         prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
     }
 
-    vec3 cur = toYcc(current);
-    vec3 lo = cur;
-    vec3 hi = cur;
+    vec2 q = texCoord * Size.zw + shift;
+    vec2 base = floor(q);
+    vec3 cur;
+    vec3 lo;
+    vec3 hi;
 #if LUCEAT_QUALITY > 0
-    vec3 sum = cur;
-    vec3 sq = cur * cur;
-    const vec2 ring[8] = vec2[8](vec2(-1.0, -1.0), vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(-1.0, 1.0), vec2(0.0, 1.0), vec2(1.0, 1.0));
-    for (int i = 0; i < 8; i++) {
-        vec3 n = toYcc(texture(CurrentSampler, texCoord + ring[i] * px).rgb);
-        sum += n;
-        sq += n * n;
-        lo = min(lo, n);
-        hi = max(hi, n);
+    vec3 sum = vec3(0.0);
+    vec3 sq = vec3(0.0);
+    vec3 acc = vec3(0.0);
+    float weights = 0.0;
+    lo = vec3(1.0e4);
+    hi = vec3(-1.0e4);
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vec2 tap = base + vec2(float(i), float(j)) + 0.5;
+            vec3 n = toYcc(texture(CurrentSampler, tap * px).rgb);
+            vec2 d = tap - q;
+            float w = exp(-9.0 * dot(d, d));
+            acc += n * w;
+            weights += w;
+            sum += n;
+            sq += n * n;
+            lo = min(lo, n);
+            hi = max(hi, n);
+        }
     }
+    cur = acc / weights;
     vec3 mean = sum / 9.0;
     vec3 sigma = sqrt(max(sq / 9.0 - mean * mean, 0.0));
     lo = max(lo, mean - sigma * 1.4);
     hi = min(hi, mean + sigma * 1.4);
 #else
-    vec3 n0 = toYcc(texture(CurrentSampler, texCoord + vec2(px.x, 0.0)).rgb);
-    vec3 n1 = toYcc(texture(CurrentSampler, texCoord - vec2(px.x, 0.0)).rgb);
-    vec3 n2 = toYcc(texture(CurrentSampler, texCoord + vec2(0.0, px.y)).rgb);
-    vec3 n3 = toYcc(texture(CurrentSampler, texCoord - vec2(0.0, px.y)).rgb);
-    lo = min(cur, min(min(n0, n1), min(n2, n3)));
-    hi = max(cur, max(max(n0, n1), max(n2, n3)));
+    cur = toYcc(texture(CurrentSampler, q * px).rgb);
+    vec2 centre = (base + 0.5) * px;
+    vec3 n0 = toYcc(texture(CurrentSampler, centre).rgb);
+    vec3 n1 = toYcc(texture(CurrentSampler, centre + vec2(px.x, 0.0)).rgb);
+    vec3 n2 = toYcc(texture(CurrentSampler, centre - vec2(px.x, 0.0)).rgb);
+    vec3 n3 = toYcc(texture(CurrentSampler, centre + vec2(0.0, px.y)).rgb);
+    vec3 n4 = toYcc(texture(CurrentSampler, centre - vec2(0.0, px.y)).rgb);
+    lo = min(n0, min(min(n1, n2), min(n3, n4)));
+    hi = max(n0, max(max(n1, n2), max(n3, n4)));
 #endif
+    lo = min(lo, cur);
+    hi = max(hi, cur);
 
     vec3 history = toYcc(historyAt(prevUv));
     history = clamp(history, lo, hi);
 
     float speed = length((prevUv - texCoord) * Size.zw);
-    float blend = mix(CameraDelta.w, 0.55, clamp(speed / 6.0, 0.0, 1.0));
+    float blend = mix(CameraDelta.w, 0.55, clamp(speed / 2.0, 0.0, 1.0));
     bool outside = any(lessThan(prevUv, vec2(0.0))) || any(greaterThan(prevUv, vec2(1.0)));
     if (outside || Params.z < 0.5) {
         blend = 1.0;
