@@ -246,14 +246,18 @@ public final class TerrainShaderPatch {
 			    return vec3(move.x, 0.0, move.y);
 			}
 
-			float luceatSurfaceLift(vec3 position) {
+			float luceatIsWater() {
 			    if (u_LuceatBakeParams.w <= 0.001 || u_LuceatWater[0].z <= 0.0) {
 			        return 0.0;
 			    }
 			    vec2 uv = _vert_tex_diffuse_coord;
 			    bool still = all(greaterThanEqual(uv, u_LuceatWater[0].xy)) && all(lessThanEqual(uv, u_LuceatWater[0].zw));
 			    bool flowing = all(greaterThanEqual(uv, u_LuceatWater[1].xy)) && all(lessThanEqual(uv, u_LuceatWater[1].zw));
-			    if (!still && !flowing) {
+			    return still || flowing ? 1.0 : 0.0;
+			}
+
+			float luceatSurfaceLift(vec3 position) {
+			    if (luceatIsWater() < 0.5) {
 			        return 0.0;
 			    }
 			    float height = fract(_vert_position.y);
@@ -267,6 +271,7 @@ public final class TerrainShaderPatch {
 			in vec3 v_LuceatPos;
 			in vec4 v_LuceatBase;
 			in float v_LuceatLevel;
+			flat in float v_LuceatWet;
 
 			@UBO@
 
@@ -1049,6 +1054,9 @@ public final class TerrainShaderPatch {
 			    if (((v_Material >> 1u) & 3u) != 1u || u_LuceatBakeParams.w <= 0.001 || alpha > 0.99 || alpha < 0.05) {
 			        return 0.0;
 			    }
+			    if (v_LuceatWet > 0.5) {
+			        return 1.0;
+			    }
 			    float shine = luceatShineAt(pos, normal, 0.25);
 			    if (shine >= 0.0) {
 			        return shine > 0.99 ? 1.0 : 0.0;
@@ -1067,12 +1075,18 @@ public final class TerrainShaderPatch {
 			        return vec4(0.0);
 			    }
 			    vec3 n = normal;
-			    if (normal.y > 0.99) {
+			    bool under = normal.y < -0.99;
+			    if (normal.y > 0.99 || under) {
 			        vec2 spread = fwidth(pos.xz);
 			        vec2 grad = luceatWaveGrad(pos, max(spread.x, spread.y), luceatRiverAt(pos));
 			        n = normalize(vec3(-grad.x, 1.0, -grad.y));
+			        n = under ? -n : n;
 			    }
 			    float cosine = clamp(dot(n, view), 0.0, 1.0);
+			    if (under) {
+			        float mirror = (1.0 - smoothstep(0.58, 0.72, cosine)) * u_LuceatBakeParams.w;
+			        return vec4(u_FogColor.rgb * (0.5 * mirror), 0.9 * mirror);
+			    }
 			    float fresnel = 0.05 + 0.95 * pow(1.0 - cosine, 4.0);
 			    vec3 r = reflect(-view, n);
 			    r.y = abs(r.y);
@@ -1476,8 +1490,8 @@ public final class TerrainShaderPatch {
 			.replace("@RIVERSPAN@", RiverMap.SIZE * RiverMap.STEP + ".0")
 			.replace("@RIVER@", RiverMap.SAMPLER)
 			.replace("@RIVERORIGIN@", RiverMap.ORIGIN);
-		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;\nout float v_LuceatLevel;" + water);
-		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    position += luceatWind(position, _vert_tex_light_coord.y);\n    v_LuceatPos = position;");
+		String patched = replaceOnce(source, "flat out uint v_Material;", "flat out uint v_Material;\nout vec3 v_LuceatPos;\nout vec4 v_LuceatBase;\nout float v_LuceatLevel;\nflat out float v_LuceatWet;" + water);
+		patched = replaceOnce(patched, "vec3 position = _vert_position + translation;", "vec3 position = _vert_position + translation;\n    position.y += luceatSurfaceLift(position);\n    v_LuceatWet = luceatIsWater();\n    position += luceatWind(position, _vert_tex_light_coord.y);\n    v_LuceatPos = position;");
 		return replaceOnce(patched, "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);", "v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);\n    v_LuceatBase = _vert_color * texture(u_LightTex, vec2(0.0, _vert_tex_light_coord.y));\n    v_LuceatLevel = clamp(_vert_tex_light_coord.x * 16.0 - 0.5, 0.0, 15.0);");
 	}
 
