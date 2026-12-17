@@ -72,7 +72,11 @@ public final class LuceatSettings {
 			Cost.LOW, true, 0.0F, 1.0F, 0.05F, "", () -> c.shine, value -> c.shine = value));
 		all.add(new SliderSetting(LIGHTING, "Wind sway",
 			"Plants, crops, leaves, vines, chains and hanging lanterns move with one shared wind. Stronger in rain and storms.",
-			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.windSway, value -> c.windSway = value));
+			Cost.LOW, false, 0.0F, 2.0F, 0.05F, "", () -> c.windSway, value -> c.windSway = value));
+		all.add(new ToggleSetting(LIGHTING, "Plant push",
+			"Grass, flowers and crops bend away from you when you walk through them.",
+			Cost.NONE, false, () -> c.plantPush, value -> c.plantPush = value)
+			.visibleWhen(() -> c.windSway > 0.0F));
 		all.add(new ToggleSetting(LIGHTING, "Sun glints",
 			"Shiny blocks and sand catch a highlight when the low sun is in front of you.",
 			Cost.NONE, false, () -> c.sunGlint, value -> c.sunGlint = value).withTest());
@@ -369,6 +373,7 @@ public final class LuceatSettings {
 			{"Corner light strength", "Corner Strength", "How strong the light around corners is."},
 			{"Shiny surfaces", "Shiny Surfaces", "How much shiny blocks like polished stone catch the light."},
 			{"Wind sway", "Wind Sway", "Plants, crops, vines, chains and hanging lanterns move with one shared wind."},
+			{"Plant push", "Plant Push", "Grass, flowers and crops bend away from you when you walk through them."},
 			{"Sun glints", "Sun Glints", "Shiny blocks and sand catch a highlight when the low sun is in front of you."},
 			{"Portal depth", "Portal Depth", "Nether and End portals look like a deep tunnel that shifts as you move."},
 			{"Water style", "Water Style", "Water gets moving ripples, sky reflections and sun glints instead of Minecraft's water texture."},

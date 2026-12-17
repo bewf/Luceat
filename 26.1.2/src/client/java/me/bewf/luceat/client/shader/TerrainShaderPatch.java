@@ -47,6 +47,7 @@ public final class TerrainShaderPatch {
 			    vec4 u_LuceatPortal;
 			    vec4 u_LuceatPortals[8];
 			    vec4 u_LuceatMotes[96];
+			    vec4 u_LuceatPlayer;
 			};
 			""";
 
@@ -156,14 +157,14 @@ public final class TerrainShaderPatch {
 			// amplitude per block, flutter, 1 when it hangs from an anchor, how much fast gusts reach it
 			const vec4 LUCEAT_WIND_KIND[9] = vec4[9](
 			    vec4(0.0),
-			    vec4(0.100, 0.55, 0.0, 1.0),
-			    vec4(0.085, 0.45, 0.0, 1.0),
-			    vec4(0.055, 0.25, 0.0, 0.8),
-			    vec4(0.075, 0.50, 0.0, 1.0),
-			    vec4(0.026, 0.10, 0.0, 0.7),
-			    vec4(0.050, 0.40, 1.0, 1.0),
-			    vec4(0.020, 0.06, 1.0, 0.4),
-			    vec4(0.045, 0.45, 0.0, 1.0));
+			    vec4(0.170, 0.55, 0.0, 1.0),
+			    vec4(0.140, 0.45, 0.0, 1.0),
+			    vec4(0.090, 0.25, 0.0, 0.8),
+			    vec4(0.115, 0.50, 0.0, 1.0),
+			    vec4(0.040, 0.10, 0.0, 0.7),
+			    vec4(0.075, 0.40, 1.0, 1.0),
+			    vec4(0.028, 0.06, 1.0, 0.4),
+			    vec4(0.075, 0.45, 0.0, 1.0));
 
 			float luceatWindAt(ivec3 cell) {
 			    ivec3 offset = (cell >> 4) - u_LuceatVol.xyz;
@@ -178,10 +179,10 @@ public final class TerrainShaderPatch {
 			vec3 luceatWind(vec3 position, float skyLevel) {
 			    float strength = u_LuceatWind.x;
 			    float distance = length(position);
-			    if (strength <= 0.001 || distance > 64.0 || ((_material_params >> 1u) & 3u) != 2u) {
+			    if (strength <= 0.001 || distance > 72.0 || ((_material_params >> 1u) & 3u) != 2u) {
 			        return vec3(0.0);
 			    }
-			    strength *= 1.0 - smoothstep(40.0, 64.0, distance);
+			    strength *= 1.0 - smoothstep(44.0, 72.0, distance);
 			    vec3 world = position + u_LuceatCamFrac.xyz;
 			    ivec3 lo = ivec3(floor(world - vec3(0.01)));
 			    ivec3 hi = ivec3(floor(world + vec3(0.01)));
@@ -211,7 +212,7 @@ public final class TerrainShaderPatch {
 			    bool hangs = kindData.z > 0.5;
 			    float reach = float(code & 15) + (hangs ? 1.0 - within : within);
 			    reach = clamp(reach, 0.0, 6.0);
-			    float open = u_LuceatWind.y > 0.5 ? smoothstep(0.3, 0.8, skyLevel) : 1.0;
+			    float open = u_LuceatWind.y > 0.5 ? mix(0.35, 1.0, smoothstep(0.15, 0.6, skyLevel)) : 1.0;
 			    vec2 field = vec2(u_LuceatCamBlock.xz & 4095) + world.xz;
 			    float t = u_LuceatCamFrac.w;
 			    vec2 heading = u_LuceatWind.zw;
@@ -228,12 +229,20 @@ public final class TerrainShaderPatch {
 			    if (kind == 8) {
 			        float lean = 0.3 + 0.7 * push;
 			        vec2 ripple = vec2(sin(t * 2.3 + field.x * 0.9 + field.y * 0.6), cos(t * 2.9 + field.y * 0.8 - field.x * 0.5));
-			        float amount = kindData.x * strength * open;
+			        float amount = kindData.x * strength;
 			        vec2 sway = dir * (amount * lean) + ripple * (amount * kindData.y * lean);
 			        return vec3(sway.x, amount * 0.25 * ripple.x * lean, sway.y);
 			    }
 			    float bend = pow(reach, hangs ? 1.15 : 1.8) * kindData.x * strength * open;
 			    vec2 move = dir * (bend * push) + side * (bend * kindData.y * 0.35 * flutter * push) + dir * (bend * kindData.y * 0.15 * flutter);
+			    if (kind <= 4 && u_LuceatPlayer.w > 0.001) {
+			        vec2 away = world.xz - u_LuceatPlayer.xz;
+			        float gap = length(away);
+			        float feet = world.y - u_LuceatPlayer.y;
+			        float near = (1.0 - smoothstep(0.2, 1.0, gap)) * smoothstep(-0.35, 0.05, feet) * (1.0 - smoothstep(1.5, 2.0, feet));
+			        vec2 outward = away / max(gap, 0.05);
+			        move += outward * (near * 0.5 * min(reach, 1.6) * u_LuceatPlayer.w);
+			    }
 			    return vec3(move.x, 0.0, move.y);
 			}
 

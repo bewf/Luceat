@@ -23,7 +23,7 @@ public final class LightBuffer {
 	public static final String BLOCK_NAME = "LuceatLights";
 
 	private static final int HEADER = 224;
-	private static final int SIZE = HEADER + MAX_LIGHTS * 32 + 32 + 32 + 128 + 1536;
+	private static final int SIZE = HEADER + MAX_LIGHTS * 32 + 32 + 32 + 128 + 1536 + 16;
 
 	private final ByteBuffer scratch = BufferUtils.createByteBuffer(SIZE);
 	private int handle;
@@ -39,7 +39,7 @@ public final class LightBuffer {
 		int blockY = (int) Math.floor(camera.y);
 		int blockZ = (int) Math.floor(camera.z);
 		this.scratch.putInt(blockX).putInt(blockY).putInt(blockZ).putInt(config.placedShadows == ShadowQuality.FANCY ? 1 : 0);
-		this.scratch.putFloat((float) (camera.x - blockX)).putFloat((float) (camera.y - blockY)).putFloat((float) (camera.z - blockZ)).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
+		this.scratch.putFloat((float) (camera.x - blockX)).putFloat((float) (camera.y - blockY)).putFloat((float) (camera.z - blockZ)).putFloat(ShaderClock.seconds());
 		this.scratch.putInt(ShadowVolume.centreX()).putInt(ShadowVolume.centreY()).putInt(ShadowVolume.centreZ()).putInt(ShadowVolume.HALF);
 		this.scratch.putFloat(config.lightBounce).putFloat(config.shine).putFloat(marchBudget(config)).putFloat(Governor.quality());
 		this.scratch.putInt(LightGrid.originX()).putInt(LightGrid.originY()).putInt(LightGrid.originZ()).putInt(LightGrid.SLOTS / 4);
@@ -83,6 +83,9 @@ public final class LightBuffer {
 			this.scratch.putFloat(value);
 		}
 		for (float value : PortalMotes.values(camera, config.portalDepth > 0.0F)) {
+			this.scratch.putFloat(value);
+		}
+		for (float value : PlantPush.values(minecraft, blockX, blockY, blockZ, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), config)) {
 			this.scratch.putFloat(value);
 		}
 		this.scratch.flip();

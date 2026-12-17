@@ -30,7 +30,8 @@ public final class LuceatConfig {
 	public float shine = 0.4F;
 	public float portalDepth = 0.8F;
 	public boolean sunGlint = true;
-	public float windSway = 0.6F;
+	public float windSway = 0.8F;
+	public boolean plantPush = true;
 	public float waterStyle = 0.8F;
 	public boolean lightSpread = false;
 	public boolean sunShadows = false;
@@ -206,7 +207,7 @@ public final class LuceatConfig {
 		lightBounce = Math.max(0.0F, Math.min(lightBounce, 1.0F));
 		shine = Math.max(0.0F, Math.min(shine, 1.0F));
 		portalDepth = Math.max(0.0F, Math.min(portalDepth, 1.0F));
-		windSway = Math.max(0.0F, Math.min(windSway, 1.0F));
+		windSway = Math.max(0.0F, Math.min(windSway, 2.0F));
 		waterStyle = Math.max(0.0F, Math.min(waterStyle, 1.0F));
 		spillStrength = Math.max(0.0F, Math.min(spillStrength, 1.0F));
 		sunShadowStrength = Math.max(0.0F, Math.min(sunShadowStrength, 1.0F));

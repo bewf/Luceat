@@ -15,6 +15,7 @@ final class SettingSearch {
 		Map.entry("Corner light strength", "spread flood propagation reach"),
 		Map.entry("Shiny surfaces", "specular reflection reflect gloss shine metal polish pbr"),
 		Map.entry("Wind sway", "wind leaves foliage grass plants vegetation sway wave animation movement flowers crops vines"),
+		Map.entry("Plant push", "walk walking through grass flowers crops bend trample interaction touch collide player wind"),
 		Map.entry("Sun glints", "specular sparkle glint highlight glare shine sand"),
 		Map.entry("Portal depth", "nether end portal tunnel parallax swirl"),
 		Map.entry("Ground fog", "mist haze fog atmosphere low"),

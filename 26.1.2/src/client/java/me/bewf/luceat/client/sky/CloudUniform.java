@@ -75,7 +75,7 @@ public final class CloudUniform {
 
 		SCRATCH.clear();
 		SCRATCH.putFloat(sun[0]).putFloat(sun[1]).putFloat(sun[2]).putFloat(sun[3]);
-		SCRATCH.putFloat((float) x).putFloat(me.bewf.luceat.client.shader.TaaPass.jitterPhase()).putFloat((float) z).putFloat((float) (System.nanoTime() / 1.0E9 % 1000.0));
+		SCRATCH.putFloat((float) x).putFloat(me.bewf.luceat.client.shader.TaaPass.jitterPhase()).putFloat((float) z).putFloat(me.bewf.luceat.client.light.ShaderClock.seconds());
 		SCRATCH.putFloat((float) velocityX).putFloat((float) velocityY).putFloat((float) velocityZ).putFloat(wake(minecraft.player, type, config));
 		float[] rain = CloudSky.curtain(level, config);
 		SCRATCH.putFloat(rain[0]).putFloat(rain[1]).putFloat(morph).putFloat(0.0F);
