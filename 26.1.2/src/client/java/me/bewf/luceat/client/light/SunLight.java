@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 
 public final class SunLight {
 	/** Sideways lean of the sun's path, so shadows do not line up with the block grid at midday. */
-	private static final float LEAN = 0.22F;
+	public static final float LEAN = 0.22F;
 
 	private SunLight() {
 	}
