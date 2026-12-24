@@ -12,6 +12,6 @@ Luceat includes these fonts. Each one is under the SIL Open Font License 1.1. Th
 
 The copyright line for each font is the first line of its `OFL-*.txt` file. Barlow Condensed, Huninn, Jersey 25, Birthstone and Instrument Serif are Latin subsets of the originals. Redaction and UnifrakturCook are unmodified, and UnifrakturCook is unmodified because its licence reserves the font name.
 
-Luceat draws its menu icons from Lucide, under the ISC licence. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT), and all other copyright is held by Lucide Contributors 2022. The shapes are converted to line data at build time and drawn by Luceat's own renderer. See https://lucide.dev/license for the licence text.
+Luceat's icons are from Lucide under the ISC licence. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT), and all other copyright is held by Lucide Contributors 2022. The shapes are turned into line data during build time and drawn by Luceat's renderer. See https://lucide.dev/license for the licence text.
 
-Luceat needs Sodium and Fabric API at runtime but does not include them. Minecraft is a trademark of Mojang Studios, and Luceat is not affiliated with Mojang or Microsoft.
+Luceat needs Sodium and Fabric API to run, but they are not included. Minecraft is a trademark of Mojang Studios, and Luceat is not affiliated with Mojang or Microsoft.

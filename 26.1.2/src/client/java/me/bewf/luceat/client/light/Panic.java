@@ -93,10 +93,10 @@ public final class Panic {
 		float after = afterSum / AFTER_FRAMES;
 		boolean lightsAreSlow = after < before * 0.5F;
 		Say.chat(Say.line(
-			Say.colour("Frames stayed under 4 FPS for a while, so Luceat paused its lights. ", Say.WARN),
+			Say.colour("FPS stayed under 4, so Luceat paused its lights. ", Say.WARN),
 			Say.text(lightsAreSlow ? "Frames went from " : "Frames stayed at "),
 			Say.colour(lightsAreSlow ? Math.round(before) + " ms" : Math.round(after) + " ms", Say.VALUE),
-			Say.text(lightsAreSlow ? " to " : " with Luceat paused, so the slowness is somewhere else."),
+			Say.text(lightsAreSlow ? " to " : " with Luceat paused, so something else is slow."),
 			lightsAreSlow ? Say.colour(Math.round(after) + " ms", Say.VALUE) : Say.text(""),
 			lightsAreSlow ? Say.text(" with Luceat paused, so the lights are the slow part.") : Say.text("")
 		));

@@ -100,7 +100,7 @@ public final class SpeedTestPage {
 
 	public void close() {
 		if (running) {
-			stoppedNote = "The test stopped because you left this page. Your settings are back to normal.";
+			stoppedNote = "Test stopped. Your settings are back.";
 		}
 		stop();
 		pane.release();
@@ -116,7 +116,7 @@ public final class SpeedTestPage {
 			return;
 		}
 		if (minecraft.options.enableVsync().get()) {
-			note = "Turn VSync off in the video settings first. With it on, small changes don't show.";
+			note = "Turn VSync off first, or small changes won't show.";
 			return;
 		}
 		all.clear();
@@ -368,7 +368,7 @@ public final class SpeedTestPage {
 		String hardware = RenderBackend.kind().label() + ", " + Runtime.getRuntime().availableProcessors() + " threads, " + String.format(Locale.ROOT, "%.0f fps", fps);
 		s.text(BODY, hardware, x0, ty, Glass.MUTED);
 		ty += 16;
-		for (String line : Glass.wrap(s, BODY, "Toggles settings to find which costs the most frame time. Stand where you're lagging and click start. Your settings will return after the speed test.", x1 - x0, 3)) {
+		for (String line : Glass.wrap(s, BODY, "Tests each setting to find what costs the most. Stand where you lag and press Start. Your settings come back after.", x1 - x0, 3)) {
 			s.text(BODY, line, x0, ty, Glass.SOFT);
 			ty += 11;
 		}
@@ -421,7 +421,7 @@ public final class SpeedTestPage {
 		}
 
 		if (!running && !rows.isEmpty() && rows.get(0).percent() >= 2.5F) {
-			for (String line : Glass.wrap(s, BODY, "List is sorted from highest cost. Disable or lower the settings near the top for better performance.", x1 - x0, 2)) {
+			for (String line : Glass.wrap(s, BODY, "Sorted by cost. Lower the top ones for more FPS.", x1 - x0, 2)) {
 				s.text(BODY, line, x0, ty, Glass.GOOD);
 				ty += 12;
 			}
@@ -489,7 +489,7 @@ public final class SpeedTestPage {
 		if (!inside(mouseX, mouseY, skippedBox)) {
 			return;
 		}
-		List<String> lines = Glass.wrap(s, BODY, "Left out of the test because the setting was off or this GPU does not support it.", Math.min(260, x1 - x0 - 24), 3);
+		List<String> lines = Glass.wrap(s, BODY, "Skipped because it was off or not supported.", Math.min(260, x1 - x0 - 24), 3);
 		int w = 0;
 		for (String line : lines) {
 			w = Math.max(w, Texts.width(BODY, line));
@@ -536,9 +536,9 @@ public final class SpeedTestPage {
 
 	private static String trustLine() {
 		if (lastChecked && Math.abs(lastDrift) > 0.15) {
-			return String.format(Locale.ROOT, "Frame time moved %.0f%% during the test, so small rows are unreliable. Run it again.", Math.abs(lastDrift) * 100.0);
+			return String.format(Locale.ROOT, "Frame time moved %.0f%% during the test, so run it again.", Math.abs(lastDrift) * 100.0);
 		}
-		return String.format(Locale.ROOT, "Noise about %.2f ms. Rows marked within noise are not reliable.", lastNoise);
+		return String.format(Locale.ROOT, "Noise about %.2f ms. Rows within noise are unreliable.", lastNoise);
 	}
 
 	private static String versionOf(String id) {
@@ -582,7 +582,7 @@ public final class SpeedTestPage {
 			}
 		}
 		if (above > 0) {
-			lines.add(above + (above == 1 ? " row is" : " rows are") + " bigger than the whole mod. They overlap with other rows or sit inside the noise.");
+			lines.add(above + (above == 1 ? " row is" : " rows are") + "bigger than the whole mod, from overlap or noise.");
 		}
 		return lines;
 	}

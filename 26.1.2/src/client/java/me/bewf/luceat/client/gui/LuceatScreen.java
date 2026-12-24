@@ -1236,7 +1236,7 @@ public final class LuceatScreen extends Screen {
 	}
 
 	private void drawNotice(Surface s, int y) {
-		drawCallout(s, listLeft - 4, y + 4, listRight - listLeft + 8, "Advanced settings", "The defaults are fairly good. Only change these if you know what they do.");
+		drawCallout(s, listLeft - 4, y + 4, listRight - listLeft + 8, "Advanced settings", "The defaults are pretty good. Only change the settings below if you know what they do.");
 	}
 
 	private int calloutHeight(Surface s, int w, String body) {
@@ -1248,7 +1248,7 @@ public final class LuceatScreen extends Screen {
 		int h = 16 + 14 + lines.size() * 11;
 		Paint.vertical(s, x, y, x + w, y + h, 10, Paint.argb(40, 244, 234, 210), Paint.argb(22, 244, 234, 210));
 		Paint.outline(s, x, y, x + w, y + h, 10, (px, py) -> Paint.argb(py < y + h / 2 ? 150 : 80, 244, 234, 210));
-		Icons.draw(s, x + 14, y + 10, 16, Icons.ALERT, Glass.WARN);
+		Icons.draw(s, x + 14, y + (h - 16) / 2, 16, Icons.ALERT, Glass.WARN);
 		s.text(TITLE, title, x + 40, y + 9, Glass.WARN);
 		int ty = y + 25;
 		for (String line : lines) {
@@ -1612,7 +1612,7 @@ public final class LuceatScreen extends Screen {
 
 	private void drawPresets(Surface s) {
 		s.text(HEADING, "Presets", listLeft, bodyTop + 11, Glass.TEXT);
-		s.text(BODY, "Pick a starting point.", listLeft, bodyTop + 31, Glass.MUTED);
+		s.text(BODY, "Pick a preset.", listLeft, bodyTop + 31, Glass.MUTED);
 		Presets.Preset current = currentPreset();
 		Presets.Preset named = Presets.byName(LuceatConfig.get().preset);
 		int y = areaTop() + 2;
@@ -1631,7 +1631,7 @@ public final class LuceatScreen extends Screen {
 				lineY += 12;
 			}
 		} else {
-			for (String line : Glass.wrap(s, BODY, "Pick a preset to start from. You can change anything after.", x1 - x0 - 28, 3)) {
+			for (String line : Glass.wrap(s, BODY, "Pick a starting preset. You can change any setting after.", x1 - x0 - 28, 3)) {
 				s.text(BODY, line, x0 + 14, lineY, Glass.SOFT);
 				lineY += 11;
 			}
@@ -1643,7 +1643,7 @@ public final class LuceatScreen extends Screen {
 		Glass.centred(s, BODY, "Choose preset", x0 + bw / 2, by0 + 7, Glass.INK);
 		hit(x0, by0, x0 + bw, by0 + 24, "preset:choose", null);
 		int ny = by0 + 36;
-		for (String line : Glass.wrap(s, BODY, "The preset you pick is what the reset buttons go back to.", x1 - x0, 2)) {
+		for (String line : Glass.wrap(s, BODY, "The reset button goes back to the preset you picked.", x1 - x0, 2)) {
 			s.text(BODY, line, x0, ny, Glass.FAINT);
 			ny += 11;
 		}
@@ -1731,10 +1731,10 @@ public final class LuceatScreen extends Screen {
 			s.text(BODY, copiedNote, tx, ly + 18, Glass.GOOD);
 		}
 		String[] paragraphs = {
-			"Luceat adds dynamic lights to held items, dropped items, other players, placed blocks, and more.",
-			"You can customise light colours, brightness, and shadows to create a look you like. You can add lights to any block you want.",
-			"Hover a setting on the other pages to see it in the live preview.",
-			"Open this menu any time with /luceat or the " + LuceatMenu.keyLabel() + " key."
+			"Luceat adds shader-style lighting to Minecraft, with dynamic lights, shadows, water and sky.",
+			"Change the settings to make your own look, and add a light to any block.",
+			"Hover a setting to preview it.",
+			"Open this menu with /luceat or the " + LuceatMenu.keyLabel() + " key."
 		};
 		List<String> notes = new ArrayList<>();
 		String note = RenderBackend.note();
@@ -1857,10 +1857,10 @@ public final class LuceatScreen extends Screen {
 			note = "Report copied. Paste it into a bug report.";
 		} else if (index == 1 && this.minecraft.level != null) {
 			this.minecraft.levelRenderer.allChanged();
-			note = "Rebuilding the world meshes and the shader.";
+			note = "Rebuilding the shader.";
 		} else if (index == 2) {
 			me.bewf.luceat.client.light.PlacedLights.clear();
-			note = "Scanning for placed lights again.";
+			note = "Rescanning lights.";
 		} else if (index == 3) {
 			me.bewf.luceat.client.light.Panic.resume();
 			note = "Lights are back on.";

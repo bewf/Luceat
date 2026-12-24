@@ -30,6 +30,14 @@ public final class LocationSetting extends Setting {
 		this.config = config;
 	}
 
+	@Override
+	public String describe() {
+		if (!blocked().isEmpty()) {
+			return super.describe();
+		}
+		return config.cloudAutoLocation ? "Uses your IP address to find where you are." : "Type a city or postal code.";
+	}
+
 	public TextInput input() {
 		return input;
 	}

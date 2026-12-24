@@ -96,7 +96,7 @@ public final class RealWeather {
 			loadedAt = System.currentTimeMillis();
 		} catch (Exception error) {
 			failedAt = System.currentTimeMillis();
-			status = "Could not get the weather, keeping the last one.";
+			status = "Could not update the weather.";
 			statusWithoutPlace = status;
 			Luceat.LOGGER.warn("Luceat weather: {}", error.toString());
 		} finally {

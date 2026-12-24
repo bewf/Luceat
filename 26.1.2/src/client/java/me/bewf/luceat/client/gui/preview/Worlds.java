@@ -96,7 +96,7 @@ final class Worlds {
 		s.time(0.37F);
 		s.sun(0.12);
 		s.fog(0.012F);
-		return s.caption("A cherry hill at dusk. Lanterns, a campfire and torches light both banks.").build();
+		return s.caption("Lanterns, a campfire and torches by the river.").build();
 	}
 
 	static Scene portal() {
@@ -171,7 +171,7 @@ final class Worlds {
 		}
 		s.camera(new double[]{22, 10.5, 4}, new double[]{21, 7.5, 24}, 66.0);
 		s.time(0.04F);
-		return s.caption("A nether cavern with a portal, a lava lake and glowstone overhead.").build();
+		return s.caption("A nether cavern with a portal, lava and glowstone.").build();
 	}
 
 	private static int floorAt(Scene.Builder s, int x, int z) {

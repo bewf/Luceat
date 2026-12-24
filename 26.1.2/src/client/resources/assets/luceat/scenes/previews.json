@@ -2,217 +2,217 @@
   "Luceat": {
     "scene": "dark_room",
     "shot": "default",
-    "caption": "Without Luceat the room stays dark. With it the lamp lights the room."
+    "caption": "The lamp lights the room."
   },
   "Light strength": {
     "scene": "dark_room",
     "shot": "default",
-    "caption": "Light strength changes how bright every light is."
+    "caption": "How bright every light is."
   },
   "Brightness limit": {
     "scene": "dark_room",
     "shot": "stacked",
-    "caption": "The limit stops stacked lights from turning white."
+    "caption": "Stops stacked lights turning white."
   },
   "Fade in daylight": {
     "scene": "dark_room",
     "shot": "window",
-    "caption": "In daylight the lamp fades out so it does not look odd.",
+    "caption": "Lamps dim in daylight.",
     "time": 0.85
   },
   "Surface direction": {
     "scene": "dark_room",
     "shot": "default",
-    "caption": "Surfaces facing the light are brighter than surfaces facing away."
+    "caption": "Surfaces facing the light are brighter."
   },
   "Light bounce": {
     "scene": "dark_room",
     "shot": "bounce",
-    "caption": "Light bounces off surfaces and softly fills places the light cannot reach directly."
+    "caption": "Light bounces into shadows."
   },
   "Replace normal light": {
     "scene": "portal",
     "shot": "default",
-    "caption": "Placed lights replace the flat vanilla light with real light."
+    "caption": "Placed lights replace the vanilla light."
   },
   "Light around corners": {
     "scene": "tunnel",
     "shot": "corner",
-    "caption": "Light spreads around corners and into places it cannot reach in a straight line."
+    "caption": "Light spreads around corners."
   },
   "Corner light strength": {
     "scene": "tunnel",
     "shot": "corner",
-    "caption": "A higher value pushes more light around the corner."
+    "caption": "Higher pushes more light around corners."
   },
   "Corner light steps": {
     "scene": "tunnel",
     "shot": "corner",
-    "caption": "Corner light fills the room faster at a higher value."
+    "caption": "Higher fills rooms faster."
   },
   "Rest corner light": {
     "scene": "tunnel",
     "shot": "corner",
-    "caption": "Corner light stops updating while nothing moves."
+    "caption": "Corner light pauses while nothing moves."
   },
   "Shiny surfaces": {
     "scene": "polished_hall",
     "shot": "default",
-    "caption": "Metal, ice, glass and polished blocks catch a bright highlight."
+    "caption": "Polished blocks catch a highlight."
   },
   "Sun shadows": {
     "scene": "cherry",
     "shot": "sun",
-    "caption": "In daylight the sun casts shadows from trees and buildings.",
+    "caption": "The sun casts shadows in daylight.",
     "time": 0.85
   },
   "Sun shadow strength": {
     "scene": "cherry",
     "shot": "sun",
-    "caption": "A higher value makes sun shadows darker.",
+    "caption": "Higher means darker sun shadows.",
     "time": 0.85
   },
   "Water light patterns": {
     "scene": "cherry",
     "shot": "river",
-    "caption": "Light shining through water makes moving patterns on the floor.",
+    "caption": "Water caustics on the floor.",
     "time": 0.85
   },
   "Shadows": {
     "scene": "shadow_yard",
     "shot": "default",
-    "caption": "Blocks stop light and leave a shadow behind them."
+    "caption": "Lights cast shadows."
   },
   "Shadow darkness": {
     "scene": "shadow_yard",
     "shot": "default",
-    "caption": "A higher value makes shadows from lights darker."
+    "caption": "Higher means darker shadows."
   },
   "Soft edges": {
     "scene": "shadow_yard",
     "shot": "edges",
-    "caption": "Soft edges blur the shadow so it looks more natural."
+    "caption": "Soft shadow edges."
   },
   "Shadow distance": {
     "scene": "shadow_yard",
     "shot": "far",
-    "caption": "Shadows only appear close to you. Far away lights stay simple."
+    "caption": "Shadows only show close to you."
   },
   "Shadow map updates": {
     "scene": "shadow_yard",
     "shot": "default",
-    "caption": "A higher value rebuilds the shadow map faster after you build."
+    "caption": "Higher updates shadows faster after building."
   },
   "Lights with shadows": {
     "scene": "lantern_street",
     "shot": "default",
-    "caption": "Only the strongest nearby lights cast shadows. More costs more."
+    "caption": "Only the strongest lights cast sharp shadows."
   },
   "Fences, panes, slabs and more": {
     "scene": "shadow_yard",
     "shot": "thin",
-    "caption": "Fences, bars, doors, stairs and slabs cast their real shape."
+    "caption": "Thin blocks cast their real shape."
   },
   "Grass and flowers": {
     "scene": "meadow",
     "shot": "default",
-    "caption": "Grass and flowers cast small shadows."
+    "caption": "Plants cast small shadows."
   },
   "Leaves and holes": {
     "scene": "oak_grove",
     "shot": "canopy",
-    "caption": "Leaves let some light through the holes.",
+    "caption": "Light passes through leaf holes.",
     "time": 0.85
   },
   "Hole strength": {
     "scene": "oak_grove",
     "shot": "canopy",
-    "caption": "Lower values let more light through leaves.",
+    "caption": "How much light leaves let through.",
     "time": 0.85
   },
   "Coloured glass": {
     "scene": "glass_gallery",
     "shot": "default",
-    "caption": "Coloured glass tints the light that passes through."
+    "caption": "Stained glass colours light."
   },
   "Placed lights": {
     "scene": "portal",
     "shot": "default",
-    "caption": "Glowing blocks light their surroundings in their own colour."
+    "caption": "Glowing blocks light their surroundings."
   },
   "Placed light strength": {
     "scene": "portal",
     "shot": "default",
-    "caption": "A higher value makes glowing blocks brighter."
+    "caption": "Higher makes glowing blocks brighter."
   },
   "Placed light reach": {
     "scene": "portal",
     "shot": "lava",
-    "caption": "Placed lights reach further with a higher setting."
+    "caption": "Higher makes placed lights reach further."
   },
   "Blocks from other mods": {
     "scene": "mod_blocks",
     "shot": "default",
-    "caption": "Glowing blocks from other mods get a Luceat light."
+    "caption": "Modded glowing blocks get a light."
   },
   "Smallest light": {
     "scene": "mod_blocks",
     "shot": "levels",
-    "caption": "Lights below the smallest level are skipped."
+    "caption": "Very dim lights are skipped."
   },
   "Skip buried lights": {
     "scene": "portal",
     "shot": "lava",
-    "caption": "Light blocks with no open side are ignored."
+    "caption": "Buried light blocks are ignored."
   },
   "Hide lights behind blocks": {
     "scene": "portal",
     "shot": "lava",
-    "caption": "Lava under the ground does not glow through it."
+    "caption": "Underground lava doesn't glow through."
   },
   "Join crowded lights": {
     "scene": "portal",
     "shot": "lava",
-    "caption": "Lava lakes and walls of torches join into a few strong lights."
+    "caption": "Lava lakes join into a few strong lights."
   },
   "Crowd size": {
     "scene": "portal",
     "shot": "lava",
-    "caption": "How many lights a chunk holds before they join."
+    "caption": "Lights per chunk before they join."
   },
   "Join faraway lights": {
     "scene": "lantern_street",
     "shot": "far",
-    "caption": "Far away lights close together join into one bigger light."
+    "caption": "Far lights join into one."
   },
   "Join lights past": {
     "scene": "lantern_street",
     "shot": "far",
-    "caption": "How far away lights start joining."
+    "caption": "Distance where lights start joining."
   },
   "Most lights at once": {
     "scene": "lantern_street",
     "shot": "default",
-    "caption": "Only the closest lights are used. More lights costs more."
+    "caption": "Only the closest lights are used."
   },
   "Light range": {
     "scene": "cherry",
     "shot": "default",
-    "caption": "Lights further away than the range are skipped."
+    "caption": "Lights past the range are skipped."
   },
   "Fire flicker": {
     "scene": "campsite",
     "shot": "default",
-    "caption": "Warm lights like torches and campfires flicker."
+    "caption": "Warm lights flicker."
   },
   "Light on particles": {
     "scene": "campsite",
     "shot": "default",
-    "caption": "Smoke and sparks get lit by nearby lights."
+    "caption": "Particles are lit by nearby lights."
   },
   "Water puts out lights": {
     "scene": "campsite",
     "shot": "pond",
-    "caption": "A torch under water goes out."
+    "caption": "Torches go out under water."
   }
 }

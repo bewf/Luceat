@@ -90,18 +90,18 @@ public final class Scenes {
 			return bound;
 		}
 		return switch (label) {
-			case "Clouds", "Cloud quality", "Cloud mode", "Cloud type", "Weather location" -> spec("sky", "Only the sky is drawn here, so the clouds and the sun are all you see.");
+			case "Clouds", "Cloud quality", "Cloud mode", "Cloud type", "Weather location" -> spec("sky", "Only the sky shows here.");
 			case "Luceat" -> spec("room", "Without Luceat the room is dark. With it the lamp lights the room.");
 			case "Light strength" -> spec("room", "Light strength changes how bright every light is.");
 			case "Brightness limit" -> spec("many", "The limit stops stacked lights from turning white.");
 			case "Fade in daylight" -> new SceneSpec(scene("day"), "In daylight the lamp fades out so it does not look odd.", 0.85F);
 			case "Surface direction" -> spec("room", "Surfaces facing the light are brighter than surfaces facing away.");
-			case "Colours from textures" -> spec("colours", "Each light takes its colour from the item texture.");
-			case "Glow on enchanted items" -> spec("enchant", "Enchanted items give a soft purple glow.");
+			case "Colours from textures" -> spec("colours", "Each light takes its colour from the texture.");
+			case "Glow on enchanted items" -> spec("enchant", "Enchanted items glow purple.");
 			case "Shadows", "Shadow darkness" -> spec("shadows", "Blocks stop light and leave a shadow behind them.");
 			case "Shadow distance" -> spec("hall", "Shadows only appear close to you. Far away lights stay simple and cheap.");
 			case "Soft edges" -> spec("soft", "Soft edges blur the shadow so it looks more natural.");
-			case "Keep lights out of walls" -> spec("tunnel", "In a tight tunnel the held light stays clear of the wall so the light does not flicker.");
+			case "Keep lights out of walls" -> spec("tunnel", "The held light stays out of the wall in tight spaces.");
 			case "Leaves and holes", "Hole strength" -> spec("foliage", "Leaves let some light through the holes.");
 			case "Coloured glass" -> spec("glass", "Coloured glass tints the light that passes through.");
 			case "Fences, panes, slabs and more" -> spec("thin", "Thin blocks like fences, panes and slabs cast their real shape.");
@@ -110,10 +110,10 @@ public final class Scenes {
 			case "Replace normal light" -> spec("placed", "Placed lights replace the flat vanilla light with real light.");
 			case "Smallest light" -> spec("levels", "Lights below the smallest level are ignored. Cheap for lots of small lights.");
 			case "Your held lights", "Held light height" -> spec("held", "Your held light sits at hand height. Raise or lower it with the slider.");
-			case "Other players", "Mobs holding items" -> spec("others", "Other players and mobs light up when they hold a light.");
-			case "Dropped items" -> spec("dropped", "Dropped items glow. Items close together join into one light.");
-			case "Items in item frames" -> spec("frames", "Items in item frames light the wall around them.");
-			case "Fire, glowing mobs and more", "Fire flicker" -> spec("natural", "Fire, blazes, magma cubes and more give off light.");
+			case "Other players", "Mobs holding items" -> spec("others", "Players and mobs light up when holding a light.");
+			case "Dropped items" -> spec("dropped", "Dropped items glow.");
+			case "Items in item frames" -> spec("frames", "Item frames light the wall.");
+			case "Fire, glowing mobs and more", "Fire flicker" -> spec("natural", "Fire and glowing mobs give light.");
 			case "Water puts out lights" -> spec("water", "A light under water goes out.");
 			case "Sun shadows", "Sun shadow strength" -> new SceneSpec(scene("cherry"), "In daylight the sun casts shadows from trees and buildings.", 0.85F);
 			case "Water light patterns" -> spec("water", "Light shining through water makes moving patterns on the floor.");

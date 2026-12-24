@@ -193,14 +193,14 @@ public final class LightSpread {
 			return "";
 		}
 		if (failed) {
-			return "A graphics error happened while spreading light, so Luceat turned it off for this session. Restart the game to try again.";
+			return "Light around corners hit a graphics error and is off until restart.";
 		}
 		String card = renderer.isEmpty() ? "This graphics card" : renderer;
 		return switch (reason) {
-			case "driver crashes" -> "Light around corners runs as a compute shader. The graphics driver for " + card + " crashes on it, so Luceat keeps it off. Cards that lack OpenGL 4.3 compute support are turned off the same way.";
-			case "software renderer" -> "Light around corners runs as a compute shader and needs a real graphics card. " + card + " is a software renderer.";
-			case "limits too low" -> "Light around corners needs compute shader and 3D image limits that " + card + " does not offer.";
-			default -> "Light around corners runs as a compute shader, which needs OpenGL 4.3 or the compute shader extension. " + card + " does not offer either.";
+			case "driver crashes" -> "The graphics driver for " + card + " crashes on light around corners, so it stays off.";
+			case "software renderer" -> "Light around corners needs a real graphics card. " + card + " is a software renderer.";
+			case "limits too low" -> "Light around corners needs higher GPU limits than " + card + " has.";
+			default -> "Light around corners needs OpenGL 4.3. " + card + " does not have it.";
 		};
 	}
 

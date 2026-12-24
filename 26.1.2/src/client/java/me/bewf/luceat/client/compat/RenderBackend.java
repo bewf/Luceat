@@ -74,13 +74,13 @@ public final class RenderBackend {
 
 	public static String note() {
 		if (glFailed) {
-			return "The terrain light path hit a graphics error on this setup. Held light on entities and the menu still work.";
+			return "Terrain lighting hit a graphics error. Held light on entities and the menu still work.";
 		}
 		switch (kind()) {
 			case VULKAN:
-				return "You are using the Vulkan renderer. Terrain light and shadows are not ready for Vulkan yet, so only the held and entity light shows.";
+				return "Vulkan isn't supported for terrain light yet, so only held and entity light shows.";
 			case VULKANMOD:
-				return "VulkanMod is installed. Terrain light and shadows are not ready for it yet, so only the held and entity light shows.";
+				return "VulkanMod isn't supported for terrain light yet, so only held and entity light shows.";
 			default:
 				return null;
 		}

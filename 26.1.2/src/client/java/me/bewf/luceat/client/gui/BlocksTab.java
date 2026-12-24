@@ -444,7 +444,7 @@ public final class BlocksTab {
 					LuceatLook.tag(graphics, rx, y + 7, rx + bw, y + 21, colourBadge);
 					ink(graphics, badge, rx + 5, y + 11, added ? 0xFFD9C8FF : 0xFFE4E0F6, false);
 					if (free && LuceatLook.inside(mx, my, rx, y + 7, rx + bw, y + 21) && my >= top) {
-						String text = added ? "A rule you made." : "Comes with the game or Luceat.";
+						String text = added ? "A rule you made." : "Built into the game or Luceat.";
 						tip = font.split(LuceatFonts.body(text), 200);
 					}
 				}
@@ -555,7 +555,7 @@ public final class BlocksTab {
 		ink(graphics, "Add a light rule", box[0] + 14, box[1] + 12, LuceatLook.TEXT, false);
 		boolean closeOver = LuceatLook.inside(mx, my, box[2] - 30, box[1] + 6, box[2] - 8, box[1] + 28);
 		Icons.sprite(graphics, box[2] - 26, box[1] + 11, 12, Icons.CLOSE, closeOver ? LuceatLook.TEXT : LuceatLook.SOFT);
-		ink(graphics, fitText("Pick a block or item that gives no light yet.", box[2] - box[0] - 28), box[0] + 14, box[1] + 28, LuceatLook.MUTED, false);
+		ink(graphics, fitText("Pick a block or item with no light yet.", box[2] - box[0] - 28), box[0] + 14, box[1] + 28, LuceatLook.MUTED, false);
 		addInput.draw(graphics, font, box[0] + 12, box[1] + 44, box[2] - 12, box[1] + 66, "Search blocks and items");
 		int listTop = box[1] + 74;
 		int listBottom = box[3] - 12;
@@ -748,7 +748,7 @@ public final class BlocksTab {
 		ink(graphics, "Block settings", x0 + 10, y0 + 8, LuceatLook.TEXT, false);
 		Entry entry = selected;
 		if (entry == null) {
-			drawWrapped(graphics, "Pick a block or item on the left to see and change its light. Every block is in the list, with or without light.", x0 + 10, y0 + 28, x1 - x0 - 20, LuceatLook.MUTED);
+			drawWrapped(graphics, "Pick a block or item on the left to change its light.", x0 + 10, y0 + 28, x1 - x0 - 20, LuceatLook.MUTED);
 			return;
 		}
 		BlockRule rule = BlockRules.get(entry.key);
@@ -765,7 +765,7 @@ public final class BlocksTab {
 		ink(graphics, entry.name, x0 + 32, y, LuceatLook.TEXT, false);
 		ink(graphics, entry.key, x0 + 32, y + 11, LuceatLook.SOFT, false);
 		y += 26;
-		String kind = entry.block == null ? "Item only. It lights when you hold it, drop it or put it in a frame." : "Block. It lights when placed, held, dropped or in a frame.";
+		String kind = entry.block == null ? "Item only. Lights when held, dropped or framed." : "Lights when placed, held, dropped or framed.";
 		y = drawWrapped(graphics, kind, x0 + 10, y, x1 - x0 - 20, LuceatLook.SOFT) + 6;
 		if (builtIn(entry)) {
 			ink(graphics, "Built in", x0 + 10, y, BUILT_IN, false);

@@ -206,7 +206,7 @@ public final class PerfTest {
 			return;
 		}
 		if (minecraft.options.enableVsync().get()) {
-			note = "Turn VSync off in the video settings first, or the test cannot see small changes.";
+			note = "Turn VSync off first, or small changes won't show.";
 			return;
 		}
 		String label = setting.id().toLowerCase(Locale.ROOT);
@@ -214,7 +214,7 @@ public final class PerfTest {
 		me.bewf.luceat.client.shader.ShaderVariant wanted = me.bewf.luceat.client.shader.ShaderVariant.wanted();
 		boolean needsSpread = label.contains("corner");
 		if (wanted == me.bewf.luceat.client.shader.ShaderVariant.OFF) {
-			note = "Luceat is not lighting the world right now, so there is nothing to test. A shader pack may be on, or Luceat is off.";
+			note = "Nothing to test. A shader pack may be on, or Luceat is off.";
 			return;
 		}
 		if (needsSpread && !me.bewf.luceat.client.light.LightSpread.supported()) {
@@ -318,7 +318,7 @@ public final class PerfTest {
 			if (me.bewf.luceat.client.shader.VariantWatcher.satisfies(prepRays, prepSpread)) {
 				begin(now);
 			} else if (now - prepareStart > 30_000_000_000L) {
-				note = "The shader did not rebuild in time. Close this screen for a moment and try again.";
+				note = "The shader took too long. Close this screen and try again.";
 				cancel();
 			}
 			return;

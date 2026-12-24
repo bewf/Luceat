@@ -13,7 +13,7 @@ public final class Streamer {
 		OFF
 	}
 
-	public static final String HIDDEN_TEXT = "Location hidden because streamer mode is active.";
+	public static final String HIDDEN_TEXT = "Location hidden by streamer mode.";
 
 	private static final long SCAN_MILLIS = 10_000L;
 	private static final Set<String> PROGRAMS = Set.of("obs", "obs64", "obs32", "obs-studio", "streamlabs", "streamlabs desktop", "streamlabs obs",

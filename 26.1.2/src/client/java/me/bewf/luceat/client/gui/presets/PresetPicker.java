@@ -408,7 +408,7 @@ public final class PresetPicker extends Screen {
 			LuceatFonts.centred(graphics, this.font, LuceatFonts.title("How much light do you want?"), this.width / 2, headY - Math.round((1.0F - headIn) * 8.0F), alpha(LuceatLook.TEXT, Math.round(255.0F * headIn)), true);
 		}
 		if (subIn > 0.03F) {
-			LuceatFonts.centred(graphics, this.font, LuceatFonts.body("You can change this any time in the settings"), this.width / 2, headY + 16 - Math.round((1.0F - subIn) * 8.0F), alpha(LuceatLook.SOFT, Math.round(255.0F * subIn)), true);
+			LuceatFonts.centred(graphics, this.font, LuceatFonts.body("You can change this later in settings"), this.width / 2, headY + 16 - Math.round((1.0F - subIn) * 8.0F), alpha(LuceatLook.SOFT, Math.round(255.0F * subIn)), true);
 		}
 
 		int[] layout = layout();

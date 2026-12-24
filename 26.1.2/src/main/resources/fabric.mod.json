@@ -3,7 +3,7 @@
   "id": "luceat",
   "version": "${version}",
   "name": "Luceat",
-  "description": "Dynamic lighting on the GPU. Held and moving lights shade the world per pixel with no chunk rebuilds.",
+  "description": "Lights shade the world per pixel without rebuilding chunks.",
   "authors": [
     "bewf"
   ],
