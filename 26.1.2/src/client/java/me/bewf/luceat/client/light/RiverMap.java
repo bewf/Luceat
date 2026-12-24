@@ -1,6 +1,7 @@
 package me.bewf.luceat.client.light;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -32,11 +33,29 @@ public final class RiverMap {
 
 	private static final double HEADING_X = 0.966;
 	private static final double HEADING_Z = 0.259;
-	private static final int WINDOW = 2;
+	private static final int SMOOTH = 10;
+	private static final double SIGMA = 4.0;
+	private static final double MIN_TRACE = 0.003;
+	private static final int SETTLE_PASSES = 2;
+	private static final double STRAIGHT_FROM = 0.1;
+	private static final double STRAIGHT_TO = 0.35;
 
 	private static final byte[] working = new byte[SIZE * SIZE];
 	private static final byte[] packed = new byte[SIZE * SIZE * 4];
 	private static final ByteBuffer upload = BufferUtils.createByteBuffer(SIZE * SIZE * 4);
+	private static final double[] KERNEL = gaussian();
+	private static final float[] tensorXX = new float[SIZE * SIZE];
+	private static final float[] tensorXZ = new float[SIZE * SIZE];
+	private static final float[] tensorZZ = new float[SIZE * SIZE];
+	private static final float[] blurred = new float[SIZE * SIZE];
+	private static final double[] headingX = new double[SIZE * SIZE];
+	private static final double[] headingZ = new double[SIZE * SIZE];
+	private static final double[] settledX = new double[SIZE * SIZE];
+	private static final double[] settledZ = new double[SIZE * SIZE];
+	private static final double[] pull = new double[SIZE * SIZE];
+	private static final double[] settledPull = new double[SIZE * SIZE];
+	private static final boolean[] placed = new boolean[SIZE * SIZE];
+	private static final int[] queue = new int[SIZE * SIZE];
 
 	private static int texture;
 	private static int workX;
@@ -141,49 +160,161 @@ public final class RiverMap {
 	}
 
 	private static int at(int x, int z) {
-		return working[Math.max(0, Math.min(SIZE - 1, x)) + Math.max(0, Math.min(SIZE - 1, z)) * SIZE] == 0 ? 0 : 1;
+		return working[clampIndex(x) + clampIndex(z) * SIZE] == 0 ? 0 : 1;
+	}
+
+	private static int clampIndex(int value) {
+		return Math.max(0, Math.min(SIZE - 1, value));
+	}
+
+	private static double[] gaussian() {
+		double[] weights = new double[SMOOTH * 2 + 1];
+		double total = 0.0;
+		for (int k = -SMOOTH; k <= SMOOTH; k++) {
+			weights[k + SMOOTH] = Math.exp(-k * k / (2.0 * SIGMA * SIGMA));
+			total += weights[k + SMOOTH];
+		}
+		for (int k = 0; k < weights.length; k++) {
+			weights[k] /= total;
+		}
+		return weights;
+	}
+
+	private static void blur(float[] field) {
+		for (int z = 0; z < SIZE; z++) {
+			for (int x = 0; x < SIZE; x++) {
+				double sum = 0.0;
+				for (int k = -SMOOTH; k <= SMOOTH; k++) {
+					sum += KERNEL[k + SMOOTH] * field[clampIndex(x + k) + z * SIZE];
+				}
+				blurred[x + z * SIZE] = (float) sum;
+			}
+		}
+		for (int z = 0; z < SIZE; z++) {
+			for (int x = 0; x < SIZE; x++) {
+				double sum = 0.0;
+				for (int k = -SMOOTH; k <= SMOOTH; k++) {
+					sum += KERNEL[k + SMOOTH] * blurred[x + clampIndex(z + k) * SIZE];
+				}
+				field[x + z * SIZE] = (float) sum;
+			}
+		}
+	}
+
+	private static void orient(int index, int parent) {
+		double xx = tensorXX[index];
+		double xz = tensorXZ[index];
+		double zz = tensorZZ[index];
+		double x = headingX[parent];
+		double z = headingZ[parent];
+		double strength = pull[parent];
+		if (xx + zz > MIN_TRACE) {
+			double along = 0.5 * Math.atan2(2.0 * xz, xx - zz) + Math.PI * 0.5;
+			double alongX = Math.cos(along);
+			double alongZ = Math.sin(along);
+			boolean forward = alongX * x + alongZ * z >= 0.0;
+			x = forward ? alongX : -alongX;
+			z = forward ? alongZ : -alongZ;
+			double straight = Math.hypot(xx - zz, 2.0 * xz) / (xx + zz);
+			double eased = Math.max(0.0, Math.min(1.0, (straight - STRAIGHT_FROM) / (STRAIGHT_TO - STRAIGHT_FROM)));
+			strength = eased * eased * (3.0 - 2.0 * eased);
+		}
+		headingX[index] = x;
+		headingZ[index] = z;
+		pull[index] = strength;
 	}
 
 	private static void solve() {
 		for (int z = 0; z < SIZE; z++) {
 			for (int x = 0; x < SIZE; x++) {
-				int index = (x + z * SIZE) * 4;
-				if (working[x + z * SIZE] == 0) {
-					packed[index] = (byte) 128;
-					packed[index + 1] = (byte) 128;
-					packed[index + 2] = 0;
-					packed[index + 3] = (byte) 255;
-					continue;
-				}
-				double xx = 0.0;
-				double xz = 0.0;
-				double zz = 0.0;
-				for (int dz = -WINDOW; dz <= WINDOW; dz++) {
-					for (int dx = -WINDOW; dx <= WINDOW; dx++) {
-						double gx = at(x + dx + 1, z + dz) - at(x + dx - 1, z + dz);
-						double gz = at(x + dx, z + dz + 1) - at(x + dx, z + dz - 1);
-						xx += gx * gx;
-						xz += gx * gz;
-						zz += gz * gz;
-					}
-				}
-				double headingX = HEADING_X;
-				double headingZ = HEADING_Z;
-				if (xx + zz > 1.0e-6) {
-					double across = 0.5 * Math.atan2(2.0 * xz, xx - zz);
-					double along = across + Math.PI * 0.5;
-					headingX = Math.cos(along);
-					headingZ = Math.sin(along);
-					if (headingX * HEADING_X + headingZ * HEADING_Z < 0.0) {
-						headingX = -headingX;
-						headingZ = -headingZ;
-					}
-				}
-				packed[index] = (byte) Math.round(128.0 + 127.0 * headingX);
-				packed[index + 1] = (byte) Math.round(128.0 + 127.0 * headingZ);
-				packed[index + 2] = (byte) 255;
-				packed[index + 3] = (byte) 255;
+				double gx = at(x + 1, z) - at(x - 1, z);
+				double gz = at(x, z + 1) - at(x, z - 1);
+				int index = x + z * SIZE;
+				tensorXX[index] = (float) (gx * gx);
+				tensorXZ[index] = (float) (gx * gz);
+				tensorZZ[index] = (float) (gz * gz);
 			}
+		}
+		blur(tensorXX);
+		blur(tensorXZ);
+		blur(tensorZZ);
+		Arrays.fill(placed, false);
+		for (int start = 0; start < SIZE * SIZE; start++) {
+			if (working[start] == 0 || placed[start]) {
+				continue;
+			}
+			headingX[start] = HEADING_X;
+			headingZ[start] = HEADING_Z;
+			pull[start] = 1.0;
+			orient(start, start);
+			placed[start] = true;
+			int head = 0;
+			int tail = 0;
+			queue[tail++] = start;
+			while (head < tail) {
+				int index = queue[head++];
+				int x = index % SIZE;
+				int z = index / SIZE;
+				for (int side = 0; side < 4; side++) {
+					int nx = x + (side == 0 ? 1 : side == 1 ? -1 : 0);
+					int nz = z + (side == 2 ? 1 : side == 3 ? -1 : 0);
+					if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE) {
+						continue;
+					}
+					int next = nx + nz * SIZE;
+					if (working[next] == 0 || placed[next]) {
+						continue;
+					}
+					orient(next, index);
+					placed[next] = true;
+					queue[tail++] = next;
+				}
+			}
+		}
+		for (int pass = 0; pass < SETTLE_PASSES; pass++) {
+			for (int z = 0; z < SIZE; z++) {
+				for (int x = 0; x < SIZE; x++) {
+					int index = x + z * SIZE;
+					if (working[index] == 0) {
+						continue;
+					}
+					double sx = 0.0;
+					double sz = 0.0;
+					double sp = 0.0;
+					int count = 0;
+					for (int dz = -1; dz <= 1; dz++) {
+						for (int dx = -1; dx <= 1; dx++) {
+							int at = clampIndex(x + dx) + clampIndex(z + dz) * SIZE;
+							if (working[at] != 0) {
+								sx += headingX[at];
+								sz += headingZ[at];
+								sp += pull[at];
+								count++;
+							}
+						}
+					}
+					double length = Math.hypot(sx, sz);
+					settledX[index] = length > 1.0e-6 ? sx / length : headingX[index];
+					settledZ[index] = length > 1.0e-6 ? sz / length : headingZ[index];
+					settledPull[index] = sp / count;
+				}
+			}
+			System.arraycopy(settledX, 0, headingX, 0, SIZE * SIZE);
+			System.arraycopy(settledZ, 0, headingZ, 0, SIZE * SIZE);
+			System.arraycopy(settledPull, 0, pull, 0, SIZE * SIZE);
+		}
+		for (int index = 0; index < SIZE * SIZE; index++) {
+			int at = index * 4;
+			if (working[index] == 0) {
+				packed[at] = (byte) 128;
+				packed[at + 1] = (byte) 128;
+				packed[at + 2] = 0;
+			} else {
+				packed[at] = (byte) Math.round(128.0 + 127.0 * headingX[index] * pull[index]);
+				packed[at + 1] = (byte) Math.round(128.0 + 127.0 * headingZ[index] * pull[index]);
+				packed[at + 2] = (byte) 255;
+			}
+			packed[at + 3] = (byte) 255;
 		}
 	}
 

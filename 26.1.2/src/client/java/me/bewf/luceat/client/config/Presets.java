@@ -51,6 +51,7 @@ public final class Presets {
 				c.caustics = false;
 				c.shine = 0.0F;
 				c.waterStyle = 0.0F;
+				c.waterClarity = 0.0F;
 				c.entityShadows = false;
 				c.maxLights = 48;
 				c.mergeFarLights = true;
@@ -94,6 +95,7 @@ public final class Presets {
 				c.caustics = true;
 				c.shine = 0.35F;
 				c.waterStyle = 0.6F;
+				c.waterClarity = 0.6F;
 				c.entityShadows = true;
 				c.maxLights = 96;
 				c.mergeFarLights = true;
@@ -140,6 +142,7 @@ public final class Presets {
 				c.caustics = true;
 				c.shine = 0.7F;
 				c.waterStyle = 0.85F;
+				c.waterClarity = 0.8F;
 				c.entityShadows = true;
 				c.maxLights = 192;
 				c.mergeFarLights = true;
@@ -183,6 +186,7 @@ public final class Presets {
 				c.caustics = true;
 				c.shine = 1.0F;
 				c.waterStyle = 1.0F;
+				c.waterClarity = 1.0F;
 				c.entityShadows = true;
 				c.maxLights = 256;
 				c.mergeFarLights = false;

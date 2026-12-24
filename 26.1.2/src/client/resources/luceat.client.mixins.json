@@ -26,6 +26,7 @@
     "SkyHanniTabMixin",
     "RenderTypeMixin",
     "SkyRendererMixin",
+    "WaterFogEnvironmentMixin",
     "sodium.SodiumChunkRendererMixin",
     "sodium.SodiumShaderLoaderMixin"
   ],

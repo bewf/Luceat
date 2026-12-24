@@ -89,6 +89,9 @@ public final class LuceatSettings {
 		all.add(new SliderSetting(LIGHTING, "Water style",
 			"Draws water as a moving surface with waves, sky reflections and sun glints in place of Minecraft's water texture. Sets how strong they are.",
 			Cost.LOW, false, 0.0F, 1.0F, 0.05F, "", () -> c.waterStyle, value -> c.waterStyle = value));
+		all.add(new SliderSetting(LIGHTING, "Clear water",
+			"Pushes the fog under water further away, so you can see across a lake or along the sea floor. Higher values see further.",
+			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.waterClarity, value -> c.waterClarity = value));
 		all.add(new ToggleSetting(LIGHTING, "Colours from textures",
 			"Takes the glow colour from the item's texture, so a resource pack changes the colours too.",
 			Cost.NONE, false, () -> c.textureColours, value -> {
@@ -377,6 +380,7 @@ public final class LuceatSettings {
 			{"Sun glints", "Sun Glints", "Shiny blocks and sand catch a highlight when the low sun is in front of you."},
 			{"Portal depth", "Portal Depth", "Nether and End portals look like a deep tunnel that shifts as you move."},
 			{"Water style", "Water Style", "Water gets moving ripples, sky reflections and sun glints instead of Minecraft's water texture."},
+			{"Clear water", "Clear Water", "The fog under water sits much further back, so you can see across a lake or along the sea floor."},
 			{"Colours from textures", "Texture Colours", "Lights take their colour from the texture, so resource packs change it."},
 			{"Glow on enchanted items", "Enchant Glow", "Enchanted items in your hand give off a faint purple glow."},
 			{"Clouds", "Clouds", "Draws fancy clouds with thick centres and soft edges. Fast clouds are not changed."},
