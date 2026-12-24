@@ -231,17 +231,21 @@ public final class TerrainShaderPatch {
 			        vec2 ripple = vec2(sin(t * 2.3 + field.x * 0.9 + field.y * 0.6), cos(t * 2.9 + field.y * 0.8 - field.x * 0.5));
 			        float amount = kindData.x * strength;
 			        vec2 sway = dir * (amount * lean) + ripple * (amount * kindData.y * lean);
+			        if (u_LuceatPlayer.w > 0.001) {
+			            vec2 away = world.xz - u_LuceatPlayer.xz;
+			            float feet = world.y - u_LuceatPlayer.y;
+			            float body = smoothstep(-0.6, 0.0, feet) * (1.0 - smoothstep(2.0, 2.8, feet));
+			            sway += away * (exp(-dot(away, away) / 1.62) * body * 0.22 * u_LuceatPlayer.w);
+			        }
 			        return vec3(sway.x, amount * 0.25 * ripple.x * lean, sway.y);
 			    }
 			    float bend = pow(reach, hangs ? 1.15 : 1.8) * kindData.x * strength * open;
 			    vec2 move = dir * (bend * push) + side * (bend * kindData.y * 0.35 * flutter * push) + dir * (bend * kindData.y * 0.15 * flutter);
 			    if (kind <= 4 && u_LuceatPlayer.w > 0.001) {
 			        vec2 away = world.xz - u_LuceatPlayer.xz;
-			        float gap = length(away);
 			        float feet = world.y - u_LuceatPlayer.y;
-			        float near = (1.0 - smoothstep(0.2, 1.0, gap)) * smoothstep(-0.35, 0.05, feet) * (1.0 - smoothstep(1.5, 2.0, feet));
-			        vec2 outward = away / max(gap, 0.05);
-			        move += outward * (near * 0.5 * min(reach, 1.6) * u_LuceatPlayer.w);
+			        float body = smoothstep(-0.35, 0.05, feet) * (1.0 - smoothstep(1.5, 2.0, feet));
+			        move += away * (exp(-dot(away, away) / 1.62) * body * 0.75 * min(reach, 1.6) * u_LuceatPlayer.w);
 			    }
 			    return vec3(move.x, 0.0, move.y);
 			}
