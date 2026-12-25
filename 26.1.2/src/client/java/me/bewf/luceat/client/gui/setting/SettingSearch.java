@@ -30,6 +30,8 @@ final class SettingSearch {
 		Map.entry("Sun shadows", "shadow sun daylight ground cast"),
 		Map.entry("Entity shadows", "mob player body shadow cast"),
 		Map.entry("Sun shadow strength", "darkness opacity intensity"),
+		Map.entry("God rays", "godrays sunbeams beams light shafts volumetric fog underwater"),
+		Map.entry("Beam dust", "motes particles specks sparkle god rays"),
 		Map.entry("Water light patterns", "caustics caustic underwater floor ripples"),
 		Map.entry("Shadows", "light shadow cast dynamic occlusion"),
 		Map.entry("Shadow method", "ray raycast trace shadow map volume quality"),

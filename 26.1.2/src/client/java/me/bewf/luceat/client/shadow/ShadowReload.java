@@ -29,6 +29,7 @@ public final class ShadowReload extends SimplePreparableReloadListener<Object> {
 		LuceatClouds.reload();
 		me.bewf.luceat.client.shader.TaaPass.reload();
 		me.bewf.luceat.client.shader.GradePass.reload();
+		me.bewf.luceat.client.shader.GodRayPass.reload();
 		me.bewf.luceat.client.shader.EndPortalPipelines.reload();
 		TextBoost.reload();
 	}

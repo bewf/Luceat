@@ -37,6 +37,8 @@ public final class LuceatConfig {
 	public boolean lightSpread = false;
 	public boolean sunShadows = false;
 	public float sunShadowStrength = 0.65F;
+	public float godRays = 0.5F;
+	public boolean rayDust = true;
 	public boolean caustics = false;
 	public float spillStrength = 0.6F;
 	public boolean textureColours = true;
@@ -213,6 +215,7 @@ public final class LuceatConfig {
 		waterClarity = Math.max(0.0F, Math.min(waterClarity, 1.0F));
 		spillStrength = Math.max(0.0F, Math.min(spillStrength, 1.0F));
 		sunShadowStrength = Math.max(0.0F, Math.min(sunShadowStrength, 1.0F));
+		godRays = Math.max(0.0F, Math.min(godRays, 1.0F));
 		lightRange = Math.max(8, Math.min(lightRange, 192));
 		placedStrength = Math.max(0.0F, Math.min(placedStrength, 2.0F));
 		emissiveGlow = Math.max(0.0F, Math.min(emissiveGlow, 2.0F));

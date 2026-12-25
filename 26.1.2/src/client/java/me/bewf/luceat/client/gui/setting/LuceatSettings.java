@@ -133,6 +133,13 @@ public final class LuceatSettings {
 		all.add(new SliderSetting(SHADOWS, "Sun shadow strength",
 			"Sets how dark sun shadows are.",
 			Cost.NONE, false, 0.0F, 1.0F, 0.05F, "", () -> c.sunShadowStrength, value -> c.sunShadowStrength = value));
+		all.add(new SliderSetting(SHADOWS, "God rays",
+			"Sunbeams through gaps. Needs Sun Shadows.",
+			Cost.MEDIUM, false, 0.0F, 1.0F, 0.05F, "", () -> c.godRays, value -> c.godRays = value));
+		all.add(new ToggleSetting(SHADOWS, "Beam dust",
+			"Specks in sunbeams.",
+			Cost.NONE, false, () -> c.rayDust, value -> c.rayDust = value)
+			.visibleWhen(() -> c.godRays > 0.0F));
 		all.add(new ToggleSetting(SHADOWS, "Water light patterns",
 			"Draws moving streaks of sunlight on the bottom of pools and the sea.",
 			Cost.LOW, false, () -> c.caustics, value -> c.caustics = value));
@@ -389,6 +396,8 @@ public final class LuceatSettings {
 			{"Sun shadows", "Sun Shadows", "Blocks cast sun shadows."},
 			{"Entity shadows", "Entity Shadows", "Entities cast sun shadows."},
 			{"Sun shadow strength", "Sun Shadow Darkness", "How dark sun shadows are."},
+			{"God rays", "God Rays", "Sunbeams through gaps."},
+			{"Beam dust", "Beam Dust", "Specks in sunbeams."},
 			{"Water light patterns", "Water Caustics", "Moving water caustics on the floor."},
 			{"Shadows", "Light Shadows", "Lights cast shadows."},
 			{"Shadow method", "Shadow Method", "How placed lights cast shadows."},

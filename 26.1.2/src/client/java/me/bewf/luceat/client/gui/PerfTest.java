@@ -59,7 +59,7 @@ public final class PerfTest {
 	private final double[] cpuLevels = new double[STEPS];
 	private final long[] stageMark = new long[Stats.NAMES.length];
 	private final float[] stages = new float[Stats.NAMES.length];
-	private final float[] heldFloats = new float[6];
+	private final float[] heldFloats = new float[7];
 	private final boolean[] heldFlags = new boolean[3];
 	private boolean featuresHeld;
 	private boolean stagesKnown;
@@ -153,6 +153,7 @@ public final class PerfTest {
 				config.waterStyle = heldFloats[3];
 				config.portalDepth = heldFloats[4];
 				config.groundFog = heldFloats[5];
+				config.godRays = heldFloats[6];
 				config.shadows = heldFlags[0];
 				config.sunShadows = heldFlags[1];
 				config.caustics = heldFlags[2];
@@ -167,6 +168,7 @@ public final class PerfTest {
 			heldFloats[3] = config.waterStyle;
 			heldFloats[4] = config.portalDepth;
 			heldFloats[5] = config.groundFog;
+			heldFloats[6] = config.godRays;
 			heldFlags[0] = config.shadows;
 			heldFlags[1] = config.sunShadows;
 			heldFlags[2] = config.caustics;
@@ -178,6 +180,7 @@ public final class PerfTest {
 		config.waterStyle = 0.0F;
 		config.portalDepth = 0.0F;
 		config.groundFog = 0.0F;
+		config.godRays = 0.0F;
 		config.shadows = false;
 		config.sunShadows = false;
 		config.caustics = false;
@@ -210,7 +213,7 @@ public final class PerfTest {
 			return;
 		}
 		String label = setting.id().toLowerCase(Locale.ROOT);
-		boolean needsRays = setting.rebuildsShadows() || label.contains("shadow") || label.contains("bounce") || label.contains("shin") || label.contains("sun") || label.contains("water");
+		boolean needsRays = setting.rebuildsShadows() || label.contains("shadow") || label.contains("bounce") || label.contains("shin") || label.contains("sun") || label.contains("ray") || label.contains("water");
 		me.bewf.luceat.client.shader.ShaderVariant wanted = me.bewf.luceat.client.shader.ShaderVariant.wanted();
 		boolean needsSpread = label.contains("corner");
 		if (wanted == me.bewf.luceat.client.shader.ShaderVariant.OFF) {

@@ -132,6 +132,10 @@ public final class CloudUniform {
 		return t * t * (3.0 - 2.0 * t);
 	}
 
+	public static int programId(Object compiledPipeline) {
+		return programId(compiledPipeline, 0);
+	}
+
 	public static boolean attach(Object compiledPipeline) {
 		int program = programId(compiledPipeline, 0);
 		if (program <= 0) {

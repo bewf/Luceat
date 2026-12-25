@@ -6,15 +6,18 @@ import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.gui.LuceatMenu;
 import me.bewf.luceat.client.light.block.BlockRules;
 import me.bewf.luceat.client.light.item.ItemLightRules;
+import me.bewf.luceat.client.shader.GodRayPass;
 import me.bewf.luceat.client.shadow.ShadowReload;
 import me.bewf.luceat.client.update.UpdateChecker;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
@@ -40,6 +43,7 @@ public class LuceatClient implements ClientModInitializer {
 			me.bewf.luceat.client.light.EndPortalSparks.tick(client);
 			me.bewf.luceat.client.sky.CloudMist.tick(client);
 		});
+		LevelRenderEvents.END_MAIN.register(context -> GodRayPass.run(Minecraft.getInstance()));
 		UpdateChecker.check();
 		me.bewf.luceat.client.extras.Sparkle.startNameLookup();
 		Luceat.LOGGER.info("Luceat client loaded");

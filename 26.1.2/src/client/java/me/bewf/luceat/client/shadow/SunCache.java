@@ -72,6 +72,8 @@ public final class SunCache {
 	private static int uploaded;
 	private static int frame;
 	private static ClientLevel level;
+	private static float openness = 1.0F;
+	private static byte[] shown;
 
 	private SunCache() {
 	}
@@ -92,6 +94,23 @@ public final class SunCache {
 		return originZ;
 	}
 
+	/** How much of the air around the camera the sun reaches, from 0 under a closed roof to 1 in the open. */
+	public static float openness() {
+		return openness;
+	}
+
+	/** Sun reaching one block, or -1 when the block is solid or outside the volume. */
+	public static float lightAt(double x, double y, double z) {
+		int i = (int) Math.floor(x) - originX;
+		int j = (int) Math.floor(y) - originY;
+		int k = (int) Math.floor(z) - originZ;
+		if (shown == null || i < 0 || j < 0 || k < 0 || i >= SIDE_X || j >= SIDE_Y || k >= SIDE_Z) {
+			return -1.0F;
+		}
+		int at = (i + SIDE_X * (j + SIDE_Y * k)) * 4;
+		return shown[at + 3] == 0 ? -1.0F : (shown[at] & 255) / 255.0F;
+	}
+
 	public static boolean busy() {
 		return inFlight || pending != null;
 	}
@@ -108,6 +127,8 @@ public final class SunCache {
 		inFlight = false;
 		front = -1;
 		uploaded = 0;
+		shown = null;
+		openness = 1.0F;
 	}
 
 	public static void update(ClientLevel clientLevel, Vec3 camera) {
@@ -234,9 +255,28 @@ public final class SunCache {
 			builtY = job.dirY();
 			builtZ = job.dirZ();
 			builtSignature = job.signature();
+			shown = pending.data();
+			openness = measureOpenness(shown);
 			pending = null;
 			uploaded = 0;
 		}
+	}
+
+	private static float measureOpenness(byte[] data) {
+		long sum = 0L;
+		int count = 0;
+		for (int z = SIDE_Z / 2 - 16; z < SIDE_Z / 2 + 16; z++) {
+			for (int y = BIAS_Y; y < BIAS_Y + 12; y++) {
+				for (int x = SIDE_X / 2 - 16; x < SIDE_X / 2 + 16; x++) {
+					int at = (x + SIDE_X * (y + SIDE_Y * z)) * 4;
+					if (data[at + 3] != 0) {
+						sum += data[at] & 255;
+						count++;
+					}
+				}
+			}
+		}
+		return count == 0 ? 0.0F : sum / (255.0F * count);
 	}
 
 	private static void ensureTextures() {
@@ -323,7 +363,7 @@ public final class SunCache {
 				out[at++] = pack(red[v]);
 				out[at++] = pack(green[v]);
 				out[at++] = pack(blue[v]);
-				out[at++] = (byte) 255;
+				out[at++] = solid[v] ? 0 : (byte) 255;
 			}
 			return out;
 		}

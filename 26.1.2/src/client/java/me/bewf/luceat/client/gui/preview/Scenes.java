@@ -115,7 +115,7 @@ public final class Scenes {
 			case "Items in item frames" -> spec("frames", "Item frames light the wall.");
 			case "Fire, glowing mobs and more", "Fire flicker" -> spec("natural", "Fire and glowing mobs give light.");
 			case "Water puts out lights" -> spec("water", "A light under water goes out.");
-			case "Sun shadows", "Sun shadow strength" -> new SceneSpec(scene("cherry"), "In daylight the sun casts shadows from trees and buildings.", 0.85F);
+			case "Sun shadows", "Sun shadow strength", "God rays", "Beam dust" -> new SceneSpec(scene("cherry"), "In daylight the sun casts shadows from trees and buildings.", 0.85F);
 			case "Water light patterns" -> spec("water", "Light shining through water makes moving patterns on the floor.");
 			case "Light around corners", "Corner light strength" -> spec("tunnel", "Light spreads around corners and into places it cannot reach in a straight line.");
 			case "Placed light reach", "Blocks from other mods" -> spec("placed", "Placed lights reach further with a higher setting.");

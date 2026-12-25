@@ -72,6 +72,18 @@
     "caption": "Higher means darker sun shadows.",
     "time": 0.85
   },
+  "God rays": {
+    "scene": "cherry",
+    "shot": "sun",
+    "caption": "God rays only show in the world.",
+    "time": 0.85
+  },
+  "Beam dust": {
+    "scene": "cherry",
+    "shot": "sun",
+    "caption": "God rays only show in the world.",
+    "time": 0.85
+  },
   "Water light patterns": {
     "scene": "cherry",
     "shot": "river",

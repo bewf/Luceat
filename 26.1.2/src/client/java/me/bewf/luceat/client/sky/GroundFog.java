@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class GroundFog {
 	private static float exposure;
+	private static float current;
 
 	private GroundFog() {
 	}
@@ -24,9 +25,11 @@ public final class GroundFog {
 			target = Math.max(0.0F, Math.min(1.0F, (sky - 6) / 6.0F));
 		}
 		exposure += (target - exposure) * 0.03F;
-		if (level == null) {
-			return 0.0F;
-		}
-		return config.groundFog * exposure * (1.0F + 0.8F * level.getRainLevel(1.0F));
+		current = level == null ? 0.0F : config.groundFog * exposure * (1.0F + 0.8F * level.getRainLevel(1.0F));
+		return current;
+	}
+
+	public static float current() {
+		return current;
 	}
 }

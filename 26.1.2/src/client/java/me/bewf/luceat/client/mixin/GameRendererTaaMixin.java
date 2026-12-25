@@ -1,5 +1,6 @@
 package me.bewf.luceat.client.mixin;
 
+import me.bewf.luceat.client.shader.GodRayPass;
 import me.bewf.luceat.client.shader.TaaPass;
 
 import net.minecraft.client.Camera;
@@ -27,6 +28,7 @@ public abstract class GameRendererTaaMixin {
 	@ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"), index = 0, require = 0)
 	private Matrix4f luceat$jitter(Matrix4f projection) {
 		CameraRenderState camera = this.gameRenderState.levelRenderState.cameraRenderState;
+		GodRayPass.capture(projection, camera.viewRotationMatrix, this.mainCamera.position());
 		TaaPass.begin(projection, camera.viewRotationMatrix, this.mainCamera.position());
 		return projection;
 	}

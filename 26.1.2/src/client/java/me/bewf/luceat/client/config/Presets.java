@@ -48,6 +48,8 @@ public final class Presets {
 				c.spillStrength = 0.0F;
 				c.sunShadows = false;
 				c.sunShadowStrength = 0.65F;
+				c.godRays = 0.0F;
+				c.rayDust = false;
 				c.caustics = false;
 				c.shine = 0.0F;
 				c.waterStyle = 0.0F;
@@ -92,6 +94,8 @@ public final class Presets {
 				c.spillStrength = 0.0F;
 				c.sunShadows = true;
 				c.sunShadowStrength = 0.65F;
+				c.godRays = 0.5F;
+				c.rayDust = true;
 				c.caustics = true;
 				c.shine = 0.35F;
 				c.waterStyle = 0.6F;
@@ -139,6 +143,8 @@ public final class Presets {
 				c.spillStrength = 0.6F;
 				c.sunShadows = true;
 				c.sunShadowStrength = 0.65F;
+				c.godRays = 0.6F;
+				c.rayDust = true;
 				c.caustics = true;
 				c.shine = 0.7F;
 				c.waterStyle = 0.85F;
@@ -183,6 +189,8 @@ public final class Presets {
 				c.spillStrength = 0.85F;
 				c.sunShadows = true;
 				c.sunShadowStrength = 0.65F;
+				c.godRays = 0.75F;
+				c.rayDust = true;
 				c.caustics = true;
 				c.shine = 1.0F;
 				c.waterStyle = 1.0F;
