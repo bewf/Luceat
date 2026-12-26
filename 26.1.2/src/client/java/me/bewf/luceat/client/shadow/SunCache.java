@@ -22,12 +22,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 
 public final class SunCache {
-	public static final int SIDE_X = 96;
+	public static final int SIDE_X = 128;
 	public static final int SIDE_Y = 64;
-	public static final int SIDE_Z = 96;
+	public static final int SIDE_Z = 128;
 	public static final String SAMPLER = "u_LuceatSunVolume";
 	public static final int UNIT = 7;
-	public static final float REACH_LIMIT = 38.0F;
+	public static final float REACH_LIMIT = 54.0F;
 	public static final int BIAS_Y = 28;
 
 	private static final int VOXELS = SIDE_X * SIDE_Y * SIDE_Z;

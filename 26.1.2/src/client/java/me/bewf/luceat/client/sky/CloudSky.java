@@ -103,7 +103,7 @@ public final class CloudSky {
 				thickness += CloudField.lightPath(type, fieldX + sunX * along, fieldZ + sunZ * along, above);
 			}
 			double depthSum = thickness * 0.75 * (step / rise) * SIGMA;
-			target = (float) (1.0 - 0.8 * (1.0 - Math.exp(-depthSum)));
+			target = (float) (1.0 - 0.5 * (1.0 - Math.exp(-depthSum)));
 		}
 		sun += (target - sun) * (float) (1.0 - Math.exp(-seconds * 1.5));
 		sunStamp = now;

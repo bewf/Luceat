@@ -24,7 +24,7 @@ public final class SunLight {
 		float length = (float) Math.sqrt(1.0F + LEAN * LEAN);
 		float x = (float) -Math.sin(angle) / length;
 		float y = (float) Math.cos(angle) / length;
-		float height = Math.max(0.0F, Math.min(1.0F, (y * length - 0.05F) / 0.3F));
+		float height = Math.max(0.0F, Math.min(1.0F, (y * length - 0.04F) / 0.2F));
 		float rain = level.getRainLevel(partialTick);
 		float power = height * height * (3.0F - 2.0F * height) * Math.min(1.0F - 0.85F * rain, me.bewf.luceat.client.sky.CloudSky.sunFactor());
 		out[0] = x;

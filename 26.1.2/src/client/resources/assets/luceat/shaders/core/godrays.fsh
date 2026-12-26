@@ -112,7 +112,7 @@ void main() {
 #else
 
 vec3 sunAt(vec3 p) {
-    const vec3 span = vec3(96.0, 64.0, 96.0);
+    vec3 span = vec3(textureSize(u_LuceatSunVolume, 0));
     vec3 rel = p + Shift.xyz;
     vec3 edge = min(rel, span - rel);
     float inside = smoothstep(0.0, 6.0, min(edge.x, min(edge.y, edge.z)));

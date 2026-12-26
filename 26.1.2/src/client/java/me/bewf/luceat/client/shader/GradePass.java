@@ -126,7 +126,7 @@ public final class GradePass {
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			Std140Builder builder = Std140Builder.onStack(stack, DATA_SIZE)
 					.putVec4(grade.contrast(), grade.vibrance(), grade.warmth(), grade.coolness())
-					.putVec4(lift, 0.0F, 0.0F, 0.0F);
+					.putVec4(lift, grade.greenCut(), 0.0F, 0.0F);
 			encoder.writeToBuffer(data.slice(), builder.get());
 		}
 	}

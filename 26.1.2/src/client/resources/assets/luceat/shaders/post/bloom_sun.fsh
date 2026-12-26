@@ -24,7 +24,7 @@ void main() {
             float white = min(colour.r, min(colour.g, colour.b));
             float warm = 1.0 - smoothstep(0.0, 0.06, colour.b - colour.r);
             vec3 tint = mix(vec3(1.0), vec3(1.0, 0.88, 0.62), warm);
-            sum += colour * tint * sky * smoothstep(0.86, 0.99, white);
+            sum += colour * tint * sky * smoothstep(0.9, 1.0, white);
         }
     }
     fragColor = vec4(sum / 16.0, 1.0);

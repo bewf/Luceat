@@ -111,7 +111,18 @@ public final class EmissionMask {
 		green = Math.max(0.02F, luma + (green - luma) * SATURATION_BOOST);
 		blue = Math.max(0.02F, luma + (blue - luma) * SATURATION_BOOST);
 		float top = Math.max(red, Math.max(green, blue));
-		return new float[]{red / top, green / top, blue / top};
+		red /= top;
+		green /= top;
+		blue /= top;
+		// light that is close to pure yellow turns grey blocks olive green
+		if (red >= green && green > blue && green - blue > 0.35F * (red - blue)) {
+			blue = Math.max(blue, 0.2F * red);
+			float orange = blue + 0.5F * (red - blue);
+			if (green > orange) {
+				green = orange + (green - orange) * 0.25F;
+			}
+		}
+		return new float[]{red, green, blue};
 	}
 
 	private static float smooth(float from, float to, float value) {

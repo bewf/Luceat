@@ -20,8 +20,9 @@ void main() {
 #else
     vec3 c = scene.rgb;
     float l = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-    float weight = smoothstep(0.12, 0.42, l);
-    c *= 1.0 + (l * (3.0 - 2.0 * l) - 1.0) * Curve.x * weight;
+    float curved = mix(l, l * l * (3.0 - 2.0 * l), Curve.x);
+    c *= mix(1.0, curved / max(l, 0.0001), smoothstep(0.02, 0.12, l));
+    c.g -= max(c.g - max(c.r, c.b), 0.0) * Night.y;
 
     float peak = max(c.r, max(c.g, c.b));
     float low = min(c.r, min(c.g, c.b));
@@ -30,7 +31,7 @@ void main() {
     c = mix(vec3(grey), c, 1.0 + Curve.y * (1.0 - sat) * smoothstep(0.02, 0.2, grey));
 
     float shade = 1.0 - smoothstep(0.05, 0.55, l);
-    c *= vec3(1.0 - Curve.w * shade, 1.0 - 0.25 * Curve.w * shade, 1.0 + 0.2 * Curve.w * shade);
+    c *= vec3(1.0 - Curve.w * shade, 1.0 - 0.7 * Curve.w * shade, 1.0 + 0.4 * Curve.w * shade);
     float glow = smoothstep(0.45, 0.95, l);
     c *= vec3(1.0 + Curve.z * glow, 1.0 + 0.35 * Curve.z * glow, 1.0 - 0.6 * Curve.z * glow);
 
