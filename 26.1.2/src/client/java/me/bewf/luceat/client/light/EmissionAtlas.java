@@ -36,10 +36,6 @@ public final class EmissionAtlas {
 	public static final int UNIT = 20;
 
 	private static final int MAX_FRAMES = 64;
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS
-	};
 
 	private static int texture;
 	private static GpuTexture builtFor;
@@ -95,8 +91,7 @@ public final class EmissionAtlas {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int previousAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
@@ -106,7 +101,7 @@ public final class EmissionAtlas {
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 1, 1, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, flat());
 		GL13.glActiveTexture(previousUnit);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, previousAlignment);
+		unpack.end();
 	}
 
 	private static ByteBuffer flat() {
@@ -250,20 +245,14 @@ public final class EmissionAtlas {
 	private static void upload(Result result) {
 		ByteBuffer data = BufferUtils.createByteBuffer(result.pixels().length);
 		data.put(result.pixels()).flip();
-		int[] previousStore = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previousStore[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		ensureTexture();
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, result.width(), result.height(), 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previousStore[i]);
-		}
+		unpack.end();
 		builtFor = result.source();
 	}
 }

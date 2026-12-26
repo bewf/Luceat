@@ -54,10 +54,6 @@ public final class LightVolume {
 	private static final int HALF_RES = ShapeMasks.RES / 2;
 	private static final int MARCH_STEPS = ShapeMasks.RES * 3;
 	private static final double[][] TAPS = {{0.28, 0.28, 0.28}, {0.28, -0.28, -0.28}, {-0.28, 0.28, -0.28}, {-0.28, -0.28, 0.28}};
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES
-	};
 
 	private record Bake(long id, double x, double y, double z, float red, float green, float blue, float radius, float contrast, boolean fire, boolean noShadow, int shape) {
 	}
@@ -367,18 +363,12 @@ public final class LightVolume {
 		int target = front == 0 ? 1 : 0;
 		int slices = Math.min(Stats.frameMillis() > 40.0F ? SLICES_PER_FRAME * 2 : SLICES_PER_FRAME, SIDE_Z - uploaded);
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] previous = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previous[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		upload(LIGHT_UNIT, lightTextures[target], pending.light(), slices);
 		upload(DIRECTION_UNIT, directionTextures[target], pending.direction(), slices);
 		uploadEmit(emitTextures[target], pending.emit(), slices);
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previous[i]);
-		}
+		unpack.end();
 		uploaded += slices;
 		if (uploaded >= SIDE_Z) {
 			front = target;
@@ -415,12 +405,14 @@ public final class LightVolume {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		for (int i = 0; i < 2; i++) {
 			lightTextures[i] = createTexture(LIGHT_UNIT, GL30.GL_RGBA16F, GL11.GL_RGBA, GL30.GL_HALF_FLOAT);
 			directionTextures[i] = createTexture(DIRECTION_UNIT, GL30.GL_RGBA16F, GL11.GL_RGBA, GL30.GL_HALF_FLOAT);
 			emitTextures[i] = createTexture(EMIT_UNIT, GL30.GL_RG8, GL30.GL_RG, GL11.GL_UNSIGNED_BYTE);
 		}
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 
 	private static int createTexture(int unit, int internalFormat, int format, int type) {

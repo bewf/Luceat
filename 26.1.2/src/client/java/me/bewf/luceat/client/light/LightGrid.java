@@ -30,10 +30,6 @@ public final class LightGrid {
 	private static final int WIDTH = GX * TEXELS;
 	private static final int CELLS = GX * GY * GZ;
 	private static final float PAD = 0.9F;
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES
-	};
 
 	private static final int[] ids = new int[CELLS * SLOTS];
 	private static final float[] scores = new float[CELLS * SLOTS];
@@ -240,6 +236,7 @@ public final class LightGrid {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
@@ -250,21 +247,16 @@ public final class LightGrid {
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
 		GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_RGBA16UI, WIDTH, GY, GZ, 0, GL30.GL_RGBA_INTEGER, GL11.GL_UNSIGNED_SHORT, (ByteBuffer) null);
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 
 	private static void upload() {
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] previous = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previous[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
 		GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, 0, WIDTH, GY, GZ, GL30.GL_RGBA_INTEGER, GL11.GL_UNSIGNED_SHORT, data);
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previous[i]);
-		}
+		unpack.end();
 	}
 }

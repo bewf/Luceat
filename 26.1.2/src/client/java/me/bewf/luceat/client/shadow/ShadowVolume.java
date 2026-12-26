@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import me.bewf.luceat.client.light.GlUnpack;
 import me.bewf.luceat.client.light.LightVolume;
 import me.bewf.luceat.client.light.PlacedLights;
 
@@ -45,10 +46,6 @@ public final class ShadowVolume {
 	private static final int TOTAL = CELLS * CELLS * CELLS;
 	private static final int DIRTY_PER_FRAME = 8;
 	private static final int REFRESH_INTERVAL = 20;
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES
-	};
 
 	private static final int[] cellX = new int[TOTAL];
 	private static final int[] cellY = new int[TOTAL];
@@ -250,6 +247,7 @@ public final class ShadowVolume {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
@@ -278,22 +276,17 @@ public final class ShadowVolume {
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
 		GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, BRICK_DIM, BRICK_DIM, BRICK_DIM, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 
 	private static void bindForUpload(Runnable work) {
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] previousStore = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previousStore[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
 		work.run();
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previousStore[i]);
-		}
+		unpack.end();
 	}
 
 	private static void fillMissing(int centreX, int centreY, int centreZ) {

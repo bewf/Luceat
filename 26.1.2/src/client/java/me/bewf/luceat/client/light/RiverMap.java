@@ -6,9 +6,7 @@ import java.util.Arrays;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL21;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -133,16 +131,7 @@ public final class RiverMap {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int previousAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
-		int previousRow = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH);
-		int previousSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
-		int previousSkipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS);
-		int previousBuffer = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-		GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
@@ -152,11 +141,7 @@ public final class RiverMap {
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL13.GL_CLAMP_TO_EDGE);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, SIZE, SIZE, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, BufferUtils.createByteBuffer(SIZE * SIZE * 4));
 		GL13.glActiveTexture(previousUnit);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, previousAlignment);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, previousRow);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, previousSkipRows);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, previousSkipPixels);
-		GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, previousBuffer);
+		unpack.end();
 	}
 
 	private static int at(int x, int z) {
@@ -323,24 +308,11 @@ public final class RiverMap {
 		upload.clear();
 		upload.put(packed).flip();
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int previousAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
-		int previousRow = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH);
-		int previousSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
-		int previousSkipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS);
-		int previousBuffer = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-		GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, upload);
 		GL13.glActiveTexture(previousUnit);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, previousAlignment);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, previousRow);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, previousSkipRows);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, previousSkipPixels);
-		GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, previousBuffer);
+		unpack.end();
 	}
 }

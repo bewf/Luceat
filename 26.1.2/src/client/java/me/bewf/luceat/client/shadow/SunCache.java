@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL20;
 
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.config.LuceatConfig;
+import me.bewf.luceat.client.light.GlUnpack;
 import me.bewf.luceat.client.light.Stats;
 import me.bewf.luceat.client.light.SunLight;
 import me.bewf.luceat.client.shader.ShaderVariant;
@@ -38,10 +39,6 @@ public final class SunCache {
 	private static final int DRIFT = 10;
 	private static final int CHECK_INTERVAL = 8;
 	private static final int HALF_RES = ShapeMasks.RES / 2;
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES
-	};
 
 	private record Job(int generation, int signature, int originX, int originY, int originZ, double dirX, double dirY, double dirZ, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
 	}
@@ -230,11 +227,7 @@ public final class SunCache {
 		boolean slow = Stats.frameMillis() > 40.0F;
 		int slices = Math.min(slow ? SLICES_PER_FRAME * 2 : SLICES_PER_FRAME, SIDE_Z - uploaded);
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] previous = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previous[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, textures[target]);
 		UPLOAD.clear();
@@ -242,9 +235,7 @@ public final class SunCache {
 		UPLOAD.flip();
 		GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, 0, 0, uploaded, SIDE_X, SIDE_Y, slices, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, UPLOAD);
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previous[i]);
-		}
+		unpack.end();
 		uploaded += slices;
 		if (uploaded >= SIDE_Z) {
 			front = target;
@@ -284,6 +275,7 @@ public final class SunCache {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		for (int i = 0; i < textures.length; i++) {
 			textures[i] = GL11.glGenTextures();
@@ -296,6 +288,7 @@ public final class SunCache {
 			GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL11.GL_RGBA8, SIDE_X, SIDE_Y, SIDE_Z, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 		}
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 
 	private static void ensureWorker() {

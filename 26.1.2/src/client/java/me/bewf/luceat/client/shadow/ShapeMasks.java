@@ -9,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Map;
 
 import me.bewf.luceat.client.config.LuceatConfig;
+import me.bewf.luceat.client.light.GlUnpack;
 
 import org.joml.Vector3fc;
 import org.lwjgl.BufferUtils;
@@ -403,22 +404,12 @@ public final class ShapeMasks {
 		TILE_DATA.put(bytes);
 		TILE_DATA.flip();
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int previousAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
-		int previousRow = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH);
-		int previousSkipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
-		int previousSkipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, (index % PER_ROW) * TILE_WIDTH, (index / PER_ROW) * TILE_HEIGHT, TILE_WIDTH, TILE_HEIGHT, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, TILE_DATA);
 		GL13.glActiveTexture(previousUnit);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, previousAlignment);
-		GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, previousRow);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, previousSkipRows);
-		GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, previousSkipPixels);
+		unpack.end();
 	}
 
 	private static void ensureTexture() {
@@ -426,6 +417,7 @@ public final class ShapeMasks {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
@@ -435,5 +427,6 @@ public final class ShapeMasks {
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
 		GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, ATLAS_WIDTH, ATLAS_HEIGHT, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 }

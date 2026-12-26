@@ -17,6 +17,7 @@ import org.lwjgl.opengl.GL20;
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.config.ShadowQuality;
+import me.bewf.luceat.client.light.GlUnpack;
 import me.bewf.luceat.client.light.LightBuffer;
 import me.bewf.luceat.client.light.LightSource;
 import me.bewf.luceat.client.light.Stats;
@@ -41,10 +42,6 @@ public final class ShadowCache {
 	private static final int QUEUE_LIMIT = 10;
 	private static final double SWAP_MARGIN = 6.0;
 	private static final int HALF_RES = ShapeMasks.RES / 2;
-	private static final int[] UNPACK = {
-		GL11.GL_UNPACK_ALIGNMENT, GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS,
-		GL11.GL_UNPACK_SKIP_PIXELS, GL12.GL_UNPACK_IMAGE_HEIGHT, GL12.GL_UNPACK_SKIP_IMAGES
-	};
 
 	private record Job(int slot, int generation, int signature, double x, double y, double z) {
 	}
@@ -303,11 +300,7 @@ public final class ShadowCache {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-		int[] previous = new int[UNPACK.length];
-		for (int i = 0; i < UNPACK.length; i++) {
-			previous[i] = GL11.glGetInteger(UNPACK[i]);
-			GL11.glPixelStorei(UNPACK[i], i == 0 ? 1 : 0);
-		}
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
 		int done = 0;
@@ -331,9 +324,7 @@ public final class ShadowCache {
 			result = done < cap ? RESULTS.poll() : null;
 		}
 		GL13.glActiveTexture(previousUnit);
-		for (int i = 0; i < UNPACK.length; i++) {
-			GL11.glPixelStorei(UNPACK[i], previous[i]);
-		}
+		unpack.end();
 	}
 
 	private static void ensureTexture() {
@@ -341,6 +332,7 @@ public final class ShadowCache {
 			return;
 		}
 		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		GlUnpack unpack = GlUnpack.begin();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		texture = GL11.glGenTextures();
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
@@ -351,6 +343,7 @@ public final class ShadowCache {
 		GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
 		GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL11.GL_RGBA8, ATLAS, ATLAS, ATLAS, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
 		GL13.glActiveTexture(previousUnit);
+		unpack.end();
 	}
 
 	private static final class Tracer {
