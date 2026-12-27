@@ -61,8 +61,8 @@ public final class LightSpread {
 			    if (any(greaterThan(abs(offset), ivec3(u_LuceatVol.w)))) {
 			        return 0u;
 			    }
-			    ivec3 m = world % @DIM@;
-			    m += @DIM@ * ivec3(lessThan(m, ivec3(0)));
+			    // % on a negative int is undefined, and some cards read the wrong block
+			    ivec3 m = (world + @DIM@ * 262144) % @DIM@;
 			    return texelFetch(uVoxels, m, 0).r;
 			}
 

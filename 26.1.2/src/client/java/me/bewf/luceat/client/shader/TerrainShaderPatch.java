@@ -171,8 +171,8 @@ public final class TerrainShaderPatch {
 			    if (any(greaterThan(abs(offset), ivec3(u_LuceatVol.w)))) {
 			        return 0.0;
 			    }
-			    ivec3 m = cell % @DIM@;
-			    m += @DIM@ * ivec3(lessThan(m, ivec3(0)));
+			    // % on a negative int is undefined, and some cards read the wrong block
+			    ivec3 m = (cell + @DIM@ * 262144) % @DIM@;
 			    return texelFetch(@SHINE@, m, 0).g * 255.0;
 			}
 
@@ -329,8 +329,8 @@ public final class TerrainShaderPatch {
 
 #ifdef LUCEAT_RAYS
 			ivec3 luceatWrap(ivec3 cell) {
-			    ivec3 m = cell % @DIM@;
-			    return m + @DIM@ * ivec3(lessThan(m, ivec3(0)));
+			    // % on a negative int is undefined, and some cards read the wrong block
+			    return (cell + @DIM@ * 262144) % @DIM@;
 			}
 
 			uint luceatId(ivec3 cell) {
