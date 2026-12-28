@@ -220,8 +220,11 @@ public final class TerrainShaderPatch {
 			    vec2 dir = normalize(mix(heading, turned, smoothstep(0.55, 0.75, luceatWaveNoise(field * 0.11 + t * 0.07 + 7.0))));
 			    vec2 side = vec2(-dir.y, dir.x);
 			    float surge = 1.0 + 0.3 * smoothstep(0.55, 0.9, luceatWaveNoise(field * 0.045 - t * 0.05 + 31.0));
-			    float along = dot(field, dir);
-			    float across = dot(field, side);
+			    // gusts travel along a fixed line: turning it with the wind sweeps far coordinates
+			    // through hundreds of waves at once, which read as a sudden frantic shake
+			    const vec2 track = vec2(0.878, 0.479);
+			    float along = dot(field, track);
+			    float across = dot(field, vec2(-track.y, track.x));
 			    float front = sin(along * 0.05 - t * 0.85 + 0.9 * sin(across * 0.022));
 			    float gust = sin(along * 0.21 - t * 2.1 + across * 0.06);
 			    float push = (0.55 + 0.33 * front + 0.12 * kindData.w * gust) * surge;

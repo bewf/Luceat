@@ -6,7 +6,10 @@ import java.util.Set;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
@@ -53,6 +56,9 @@ public final class Wind {
 		if (kind == 0) {
 			return 0;
 		}
+		if (kind == VINE && onWall(state, level, pos)) {
+			return 0;
+		}
 		int base = (packed >> 8) & 1;
 		int mode = packed >> 9;
 		if (mode == 0) {
@@ -63,7 +69,8 @@ public final class Wind {
 		int step = mode == HANGS ? 1 : -1;
 		while (count < 15) {
 			cursor.move(0, step, 0);
-			if ((describe(level.getBlockState(cursor)) & 255) != kind) {
+			BlockState next = level.getBlockState(cursor);
+			if ((describe(next) & 255) != kind || kind == VINE && onWall(next, level, cursor)) {
 				break;
 			}
 			count++;
@@ -72,6 +79,20 @@ public final class Wind {
 			return 0;
 		}
 		return kind << 4 | count;
+	}
+
+	/** A vine lying on a wall would swing into it, so it holds still and whatever hangs below starts there. */
+	private static boolean onWall(BlockState state, ClientLevel level, BlockPos pos) {
+		if (!state.is(Blocks.VINE)) {
+			return false;
+		}
+		for (Direction side : Direction.Plane.HORIZONTAL) {
+			BlockPos wall = pos.relative(side);
+			if (state.getValue(VineBlock.getPropertyForFace(side)) && level.getBlockState(wall).isFaceSturdy(level, wall, side.getOpposite())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int describe(BlockState state) {
