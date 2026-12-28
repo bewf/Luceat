@@ -126,7 +126,8 @@ public final class LightSmoother {
 			float radius = state.radius * curve;
 			if (state.fire && flicker > 0.0F) {
 				float noise = Flame.noise(seconds, Flame.seedByte(key));
-				radius += flicker * 1.3F * noise;
+				// a fixed light reaches far, so a small change in reach already moves the whole room
+				radius += flicker * (state.placed ? 0.35F : 1.3F) * noise;
 			}
 			result.add(new LightSource(state.x, state.y, state.z, state.red, state.green, state.blue, Math.max(radius, 0.0F), state.placed, state.fire, key, state.noShadow, state.vanilla, state.shape));
 		}

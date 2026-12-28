@@ -597,9 +597,11 @@ public final class LightVolume {
 							pullY[index] += (float) (dy / distance) * share;
 							pullZ[index] += (float) (dz / distance) * share;
 							if (bake.fire()) {
-								fire[index] += share;
-								if (share > flameShare[index]) {
-									flameShare[index] = share;
+								// only what is close to a flame flickers, or whole walls pulse in patches
+								float near = share * (float) Math.max(0.0, Math.min(1.0, (6.0 - distance) / 3.0));
+								fire[index] += near;
+								if (near > flameShare[index]) {
+									flameShare[index] = near;
 									emit[index * 2] = (byte) Flame.seedByte(bake.id());
 								}
 							}

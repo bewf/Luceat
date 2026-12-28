@@ -355,7 +355,8 @@ public final class PlacedLights {
 			pz += openZ / length * 0.62;
 		}
 		float power = Math.min(24.0F, BlockRules.emission(state) * LuceatConfig.get().placedReach);
-		boolean flames = LightSource.warm(colourOf(state)[0], colourOf(state)[2], power) || LightSource.flameId(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
+		String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+		boolean flames = LightSource.flameId(path) || path.endsWith("furnace") || path.equals("smoker");
 		if (rule != null) {
 			power = Math.min(24.0F, power * rule.radius);
 			if (rule.flicker >= 0) {
@@ -492,7 +493,7 @@ public final class PlacedLights {
 			cg[total] = sumG[slot] / weight * crowd;
 			cb[total] = sumB[slot] / weight * crowd;
 			cl[total] = level;
-			cf[total] = flame[slot];
+			cf[total] = flame[slot] && members[slot] == 1;
 			cn[total] = true;
 			cv[total] = open[slot] ? 0 : Math.max(0, natural[slot] - spans[slot]);
 			csh[total] = 0;
