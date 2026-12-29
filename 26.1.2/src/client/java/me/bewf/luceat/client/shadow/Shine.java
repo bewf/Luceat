@@ -41,6 +41,8 @@ public final class Shine {
 		} else {
 			value = Math.round(material(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()) * 255.0F);
 		}
+		// the terrain shader reads anything above 0.99 as water
+		value = Math.min(value, 251);
 		KNOWN.put(state, value);
 		return value;
 	}
