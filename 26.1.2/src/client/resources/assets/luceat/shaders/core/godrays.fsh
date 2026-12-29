@@ -31,6 +31,7 @@ layout(std140) uniform GodRayData {
     vec4 Params;
     vec4 Water;
     vec4 Air;
+    vec4 Limit;
 };
 
 in vec2 texCoord;
@@ -142,6 +143,37 @@ float shimmer(vec3 p) {
     return smoothstep(0.2, 0.55, a * b);
 }
 
+float streak(float turn, float count, float seed) {
+    float at = turn * count;
+    float i = floor(at);
+    float f = fract(at);
+    float a = fract(sin((mod(i, count) + seed) * 91.7) * 43758.5453);
+    float b = fract(sin((mod(i + 1.0, count) + seed) * 91.7) * 43758.5453);
+    return mix(a, b, f * f * (3.0 - 2.0 * f));
+}
+
+// a few shafts fanning out from the sun, cut off by whatever stands between it and this pixel
+float beams(float dither) {
+    vec2 size = vec2(textureSize(DepthSampler, 0));
+    vec2 away = (texCoord - Limit.yz) * vec2(size.x / size.y, 1.0);
+    float far = length(away);
+    float fall = exp(-far * 2.6) * smoothstep(0.02, 0.12, far);
+    if (fall < 0.01) {
+        return 0.0;
+    }
+    float open = 0.0;
+    for (int i = 0; i < 16; i++) {
+        vec2 at = mix(texCoord, Limit.yz, (float(i) + dither) / 16.0);
+        open += clamp(at, 0.0, 1.0) == at ? step(0.99999, textureLod(DepthSampler, at, 0.0).r) : 1.0;
+    }
+    open /= 16.0;
+    float turn = atan(away.y, away.x) / 6.2831853;
+    float fan = streak(turn + Shift.w / 512.0, 17.0, 3.0) * 0.65 + streak(turn - Shift.w / 1024.0, 41.0, 11.0) * 0.35;
+    // the sun is overhead of whoever is looking, so most shafts come down from it
+    float down = mix(0.3, 1.0, smoothstep(0.55, -0.35, away.y / far));
+    return open * open * smoothstep(0.42, 0.82, fan) * fall * down;
+}
+
 void main() {
     vec3 dir;
     float len = reachAt(texCoord, dir);
@@ -178,7 +210,19 @@ void main() {
             amount *= 0.35;
         }
     }
-    fragColor = vec4(lit * amount * phase * tint * Colour.w, len / REACH);
+    vec3 ray = lit * (amount * phase * Colour.w);
+    float top = max(ray.r, max(ray.g, ray.b));
+    // facing the sun the sum runs far past white, so it eases into a ceiling instead
+    float ceiling = Limit.x * mix(1.0, 0.65, smoothstep(0.75, 0.97, toward));
+    float knee = 0.6 * ceiling;
+    if (top > knee) {
+        float over = ceiling - knee;
+        ray *= (knee + over * (1.0 - exp((knee - top) / over))) / top;
+    }
+    if (Limit.w > 0.0) {
+        ray += vec3(Limit.w * beams(dither));
+    }
+    fragColor = vec4(ray * tint, len / REACH);
 }
 
 #endif

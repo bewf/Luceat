@@ -25,8 +25,7 @@ public final class SunLight {
 		float x = (float) -Math.sin(angle) / length;
 		float y = (float) Math.cos(angle) / length;
 		float height = Math.max(0.0F, Math.min(1.0F, (y * length - 0.04F) / 0.2F));
-		float rain = level.getRainLevel(partialTick);
-		float power = height * height * (3.0F - 2.0F * height) * Math.min(1.0F - 0.85F * rain, me.bewf.luceat.client.sky.CloudSky.sunFactor());
+		float power = height * height * (3.0F - 2.0F * height) * weather(level, partialTick);
 		out[0] = x;
 		out[1] = y;
 		out[2] = LEAN / length;
@@ -35,5 +34,10 @@ public final class SunLight {
 		out[5] = Math.max(16.0F, Math.min(config.shadowDistance, me.bewf.luceat.client.shadow.SunCache.REACH_LIMIT));
 		out[6] = config.caustics ? 1.0F : 0.0F;
 		return out;
+	}
+
+	/** How much of the sun gets through rain and cloud. */
+	public static float weather(ClientLevel level, float partialTick) {
+		return Math.min(1.0F - 0.85F * level.getRainLevel(partialTick), me.bewf.luceat.client.sky.CloudSky.sunFactor());
 	}
 }

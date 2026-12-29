@@ -143,7 +143,7 @@ public final class SunCache {
 		float[] sun = SunLight.values(clientLevel, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), config);
 		active = true;
 		ensureTextures();
-		if (sun[3] <= 0.001F) {
+		if (sun[1] <= 0.0F) {
 			return;
 		}
 		ensureWorker();

@@ -36,11 +36,13 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryStack;
@@ -48,7 +50,7 @@ import org.lwjgl.system.MemoryStack;
 public final class GodRayPass {
 	private static final Identifier VERTEX = Identifier.withDefaultNamespace("core/screenquad");
 	private static final Identifier FRAGMENT = Identifier.fromNamespaceAndPath("luceat", "core/godrays");
-	private static final int DATA_SIZE = 160;
+	private static final int DATA_SIZE = 176;
 	private static final int STEPS = 20;
 	private static final float[][] AROUND_EYE = {
 		{0.0F, 0.0F}, {-1.5F, 0.0F}, {1.5F, 0.0F}, {-3.0F, 0.0F}, {3.0F, 0.0F},
@@ -57,6 +59,8 @@ public final class GodRayPass {
 
 	private static final Map<String, RenderPipeline> PIPELINES = new HashMap<>();
 	private static final Matrix4f INVERSE = new Matrix4f();
+	private static final Matrix4f FORWARD = new Matrix4f();
+	private static final Vector4f ON_SCREEN = new Vector4f();
 
 	private static Vec3 camera = Vec3.ZERO;
 	private static GpuBuffer data;
@@ -79,7 +83,8 @@ public final class GodRayPass {
 	}
 
 	public static void capture(Matrix4f projection, Matrix4f viewRotation, Vec3 position) {
-		INVERSE.set(projection).mul(viewRotation).invert();
+		FORWARD.set(projection).mul(viewRotation);
+		FORWARD.invert(INVERSE);
 		camera = position;
 		captured = true;
 	}
@@ -91,10 +96,11 @@ public final class GodRayPass {
 		ClientLevel level = minecraft.level;
 		RenderTarget main = minecraft.getMainRenderTarget();
 		if (!current || broken || !config.enabled || !config.sunShadows || config.godRays <= 0.0F || IrisCompat.packOn()
-				|| level == null || minecraft.player == null || main == null || main.width <= 1 || main.height <= 1 || !SunCache.ready()) {
+				|| level == null || level.dimension() != Level.OVERWORLD || minecraft.player == null || main == null || main.width <= 1 || main.height <= 1 || !SunCache.ready()) {
 			return;
 		}
-		float[] sun = SunLight.values(level, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), config);
+		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		float[] sun = SunLight.values(level, partial, config);
 		int sky = level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.x, camera.y, camera.z));
 		open += (Math.min(1.0F, sky / 4.0F) - open) * 0.05F;
 		boolean wet = minecraft.player.isUnderWater();
@@ -104,7 +110,8 @@ public final class GodRayPass {
 		gate += (Math.max(mist, 0.5F + 0.5F * smooth(0.02F, 0.18F, Math.max(hidden, 1.0F - SunCache.openness()))) - gate) * 0.04F;
 		burst += (Math.max(0.6F * mist, smooth(0.0F, 0.35F, hidden)) - burst) * 0.06F;
 		room += ((roofed(level) ? 1.0F : 0.0F) - room) * 0.04F;
-		float strength = config.godRays * sun[3] * open * (wet ? 1.0F : gate);
+		// the shafts last until the sun touches the horizon, later than its light on the ground
+		float strength = config.godRays * smooth(0.0F, 0.08F, sun[1]) * SunLight.weather(level, partial) * open * (wet ? 1.0F : gate);
 		boost += (4.6F - 3.7F * SunCache.openness() * SunCache.openness() - boost) * 0.02F;
 		if (strength <= 0.004F) {
 			return;
@@ -120,7 +127,8 @@ public final class GodRayPass {
 			GpuDevice device = RenderSystem.getDevice();
 			ensureTargets(device, main.width, main.height);
 			CommandEncoder encoder = device.createCommandEncoder();
-			upload(device, encoder, sun, strength, haze, wet, config.rayDust ? Math.max(room, smooth(0.05F, 0.4F, 1.0F - SunCache.openness())) : 0.0F);
+			float enclosed = Math.max(room, smooth(0.05F, 0.4F, 1.0F - SunCache.openness()));
+			upload(device, encoder, sun, strength, haze, wet, config.rayDust ? enclosed : 0.0F, ceiling(sun[1], wet, enclosed, config.godRays));
 			var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 			bindSunVolume();
 			try (RenderPass pass = encoder.createRenderPass(() -> "Luceat god rays", raysView, OptionalInt.empty())) {
@@ -186,6 +194,12 @@ public final class GodRayPass {
 		return Math.min(1.2F, GroundFog.current() * twilight * height);
 	}
 
+	/** The most the shafts may add to the picture, far lower in the open where they cover the whole view. */
+	private static float ceiling(float sunHeight, boolean wet, float enclosed, float setting) {
+		float open = 0.22F + 0.1F * (1.0F - smooth(0.1F, 0.55F, sunHeight));
+		return (wet ? 0.45F : open + (0.7F - open) * enclosed) * (0.4F + setting);
+	}
+
 	private static float smooth(float from, float to, float value) {
 		float t = Math.max(0.0F, Math.min(1.0F, (value - from) / (to - from)));
 		return t * t * (3.0F - 2.0F * t);
@@ -199,7 +213,7 @@ public final class GodRayPass {
 		GL20.glUseProgram(previous);
 	}
 
-	private static void upload(GpuDevice device, CommandEncoder encoder, float[] sun, float strength, float haze, boolean wet, float dust) {
+	private static void upload(GpuDevice device, CommandEncoder encoder, float[] sun, float strength, float haze, boolean wet, float dust, float ceiling) {
 		if (data == null) {
 			data = device.createBuffer(() -> "Luceat god ray data", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, (long) DATA_SIZE);
 		}
@@ -210,6 +224,12 @@ public final class GodRayPass {
 		float high = Math.max(0.0F, Math.min(1.0F, (sun[1] - 0.7F) / 0.25F));
 		float power = strength * (wet ? 0.65F : (0.55F + 0.75F * low) * (1.0F - 0.5F * high) * (boost + (7.0F - boost) * room) * (1.0F + 0.8F * haze));
 		float time = (float) (System.nanoTime() / 1.0E9 % 1024.0);
+		// where the sun sits on screen, for the streaks that fan out from it
+		FORWARD.transform(ON_SCREEN.set(sun[0], sun[1], sun[2], 0.0F));
+		float beams = wet || ON_SCREEN.w <= 0.0F ? 0.0F : Math.min(1.0F, strength * 4.0F) * (0.16F + 0.14F * low);
+		if (beams <= 0.0F) {
+			ON_SCREEN.set(0.0F, 0.0F, 0.0F, 1.0F);
+		}
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			Std140Builder builder = Std140Builder.onStack(stack, DATA_SIZE)
 					.putMat4f(INVERSE)
@@ -218,7 +238,8 @@ public final class GodRayPass {
 					.putVec4(red, green, blue, power)
 					.putVec4(device.isZZeroToOne() ? 1.0F : 0.0F, wet ? 1.0F : 0.0F, TaaPass.jitterPhase(), STEPS)
 					.putVec4(wrap(camera.x), (float) camera.y, wrap(camera.z), dust)
-					.putVec4(0.6F * room, (26.0F - 21.0F * room) / (1.0F + haze), 0.03F + 0.07F * room, 0.45F - 0.3F * room);
+					.putVec4(0.6F * room, (26.0F - 21.0F * room) / (1.0F + haze), 0.03F + 0.07F * room, 0.45F - 0.3F * room)
+					.putVec4(ceiling, ON_SCREEN.x / ON_SCREEN.w * 0.5F + 0.5F, ON_SCREEN.y / ON_SCREEN.w * 0.5F + 0.5F, beams);
 			encoder.writeToBuffer(data.slice(), builder.get());
 		}
 	}
