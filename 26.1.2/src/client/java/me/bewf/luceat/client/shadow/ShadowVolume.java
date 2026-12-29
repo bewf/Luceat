@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import me.bewf.luceat.client.light.GlLookups;
 import me.bewf.luceat.client.light.GlUnpack;
 import me.bewf.luceat.client.light.LightVolume;
 import me.bewf.luceat.client.light.PlacedLights;
@@ -219,21 +220,21 @@ public final class ShadowVolume {
 		if (texture == 0) {
 			return;
 		}
-		int location = GL20.glGetUniformLocation(program, SAMPLER);
+		int location = GlLookups.location(program, SAMPLER);
 		if (location < 0) {
 			return;
 		}
 		GL20.glUniform1i(location, UNIT);
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
-		int shineLocation = GL20.glGetUniformLocation(program, SHINE_SAMPLER);
+		int shineLocation = GlLookups.location(program, SHINE_SAMPLER);
 		if (shineLocation >= 0) {
 			GL20.glUniform1i(shineLocation, SHINE_UNIT);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + SHINE_UNIT);
 			GL11.glBindTexture(GL12.GL_TEXTURE_3D, shineTexture);
 		}
-		int brickLocation = GL20.glGetUniformLocation(program, BRICK_SAMPLER);
+		int brickLocation = GlLookups.location(program, BRICK_SAMPLER);
 		if (brickLocation >= 0) {
 			GL20.glUniform1i(brickLocation, BRICK_UNIT);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + BRICK_UNIT);

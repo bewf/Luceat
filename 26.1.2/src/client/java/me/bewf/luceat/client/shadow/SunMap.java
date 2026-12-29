@@ -20,6 +20,7 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 
+import me.bewf.luceat.client.light.GlLookups;
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.compat.IrisCompat;
 import me.bewf.luceat.client.config.LuceatConfig;
@@ -199,12 +200,12 @@ public final class SunMap {
 
 	/** Hands the finished map to the terrain shader, which must be the program in use. */
 	public static void bind(int target) {
-		int location = GL20.glGetUniformLocation(target, SAMPLER);
+		int location = GlLookups.location(target, SAMPLER);
 		if (location < 0) {
 			return;
 		}
 		GL20.glUniform1i(location, UNIT);
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, ready && textures[front] instanceof GlTexture texture ? texture.glId() : 0);
 		if (ready) {
@@ -213,11 +214,11 @@ public final class SunMap {
 		GL13.glActiveTexture(previousUnit);
 		Aim aim = aims[front];
 		float[] axes = axes(aim);
-		GL20.glUniform4f(GL20.glGetUniformLocation(target, "u_LuceatSunMapU"), axes[0], axes[1], axes[2], aim.half);
-		GL20.glUniform4f(GL20.glGetUniformLocation(target, "u_LuceatSunMapV"), axes[3], axes[4], axes[5], FAR);
-		GL20.glUniform4f(GL20.glGetUniformLocation(target, "u_LuceatSunMapS"), aim.sun[0], aim.sun[1], aim.sun[2], ready ? 1.0F : 0.0F);
-		GL30.glUniform3i(GL20.glGetUniformLocation(target, "u_LuceatSunMapCell"), aim.x, aim.y, aim.z);
-		GL20.glUniform2f(GL20.glGetUniformLocation(target, "u_LuceatSunMapMid"), aim.midU, aim.midV);
+		GL20.glUniform4f(GlLookups.location(target, "u_LuceatSunMapU"), axes[0], axes[1], axes[2], aim.half);
+		GL20.glUniform4f(GlLookups.location(target, "u_LuceatSunMapV"), axes[3], axes[4], axes[5], FAR);
+		GL20.glUniform4f(GlLookups.location(target, "u_LuceatSunMapS"), aim.sun[0], aim.sun[1], aim.sun[2], ready ? 1.0F : 0.0F);
+		GL30.glUniform3i(GlLookups.location(target, "u_LuceatSunMapCell"), aim.x, aim.y, aim.z);
+		GL20.glUniform2f(GlLookups.location(target, "u_LuceatSunMapMid"), aim.midU, aim.midV);
 	}
 
 	private static void allocate(GpuDevice device, int wanted) {
@@ -265,6 +266,7 @@ public final class SunMap {
 		if (program <= 0) {
 			return null;
 		}
+		GlLookups.forget();
 		pipeline = built;
 		return built;
 	}

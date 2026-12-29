@@ -117,7 +117,7 @@ public final class LightBuffer {
 	}
 
 	public void bind(int program) {
-		int index = GL31.glGetUniformBlockIndex(program, BLOCK_NAME);
+		int index = GlLookups.block(program, BLOCK_NAME);
 		if (index == GL31.GL_INVALID_INDEX) {
 			return;
 		}

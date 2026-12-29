@@ -98,23 +98,28 @@ public final class LightEngine {
 				Stats.record(Stats.SPREAD, System.nanoTime() - spreadStart);
 			}
 		}
-		BUFFER.bind(program);
-		EntityShadows.bind(program);
-		LightGrid.bind(program);
-		ShadowVolume.bind(program);
-		ShadowCache.bind(program);
-		SunCache.bind(program);
-		SunMap.bind(program);
-		LightVolume.bind(program);
-		EmitterMap.bind(program);
-		EmissionAtlas.bind(program);
-		RiverMap.bind(program);
-		ShaderVariant bound = TerrainShaderPatch.built();
-		if (bound != null && bound.spread()) {
-			LightSpread.bind(program);
+		GlLookups.hold();
+		try {
+			BUFFER.bind(program);
+			EntityShadows.bind(program);
+			LightGrid.bind(program);
+			ShadowVolume.bind(program);
+			ShadowCache.bind(program);
+			SunCache.bind(program);
+			SunMap.bind(program);
+			LightVolume.bind(program);
+			EmitterMap.bind(program);
+			EmissionAtlas.bind(program);
+			RiverMap.bind(program);
+			ShaderVariant bound = TerrainShaderPatch.built();
+			if (bound != null && bound.spread()) {
+				LightSpread.bind(program);
+			}
+			PatternAtlas.bind(program);
+			ShapeMasks.bind(program);
+		} finally {
+			GlLookups.release();
 		}
-		PatternAtlas.bind(program);
-		ShapeMasks.bind(program);
 	}
 
 	public static void tickCompatible(Minecraft minecraft) {

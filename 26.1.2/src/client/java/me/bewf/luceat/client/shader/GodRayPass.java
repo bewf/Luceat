@@ -301,6 +301,7 @@ public final class GodRayPass {
 			}
 			if (key.equals("trace")) {
 				program = CloudUniform.programId(compiled);
+				me.bewf.luceat.client.light.GlLookups.forget();
 			}
 			PIPELINES.put(key, built);
 			return built;

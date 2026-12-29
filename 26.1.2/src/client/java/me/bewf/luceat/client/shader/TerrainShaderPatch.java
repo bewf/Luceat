@@ -1577,6 +1577,7 @@ public final class TerrainShaderPatch {
 		if (!NAMESPACE.equals(id.getNamespace())) {
 			return source;
 		}
+		me.bewf.luceat.client.light.GlLookups.forget();
 		if (VERTEX_PATH.equals(id.getPath())) {
 			current = ShaderVariant.wanted();
 			built = current;

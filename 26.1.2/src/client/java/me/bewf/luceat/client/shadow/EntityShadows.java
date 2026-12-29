@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import me.bewf.luceat.client.light.GlLookups;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.light.LightSpecs;
 
@@ -65,7 +66,7 @@ public final class EntityShadows {
 		if (handle == 0) {
 			return;
 		}
-		int index = GL31.glGetUniformBlockIndex(program, BLOCK_NAME);
+		int index = GlLookups.block(program, BLOCK_NAME);
 		if (index == GL31.GL_INVALID_INDEX) {
 			return;
 		}

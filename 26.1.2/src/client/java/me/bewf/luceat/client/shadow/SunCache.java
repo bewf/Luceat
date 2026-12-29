@@ -10,6 +10,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 
+import me.bewf.luceat.client.light.GlLookups;
 import me.bewf.luceat.Luceat;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.light.GlUnpack;
@@ -166,12 +167,12 @@ public final class SunCache {
 	}
 
 	public static void bind(int program) {
-		int location = GL20.glGetUniformLocation(program, SAMPLER);
+		int location = GlLookups.location(program, SAMPLER);
 		if (location < 0) {
 			return;
 		}
 		GL20.glUniform1i(location, UNIT);
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, textures[0] == 0 ? 0 : textures[front >= 0 ? front : 0]);
 		GL13.glActiveTexture(previousUnit);

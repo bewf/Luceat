@@ -102,11 +102,11 @@ public final class EmitterMap {
 		if (texture == 0) {
 			return;
 		}
-		int location = GL20.glGetUniformLocation(program, SAMPLER);
+		int location = GlLookups.location(program, SAMPLER);
 		if (location < 0) {
 			return;
 		}
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL20.glUniform1i(location, UNIT);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);

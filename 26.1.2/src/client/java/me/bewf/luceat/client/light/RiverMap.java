@@ -107,16 +107,16 @@ public final class RiverMap {
 
 	public static void bind(int program) {
 		ensureTexture();
-		int location = GL20.glGetUniformLocation(program, SAMPLER);
+		int location = GlLookups.location(program, SAMPLER);
 		if (location < 0) {
 			return;
 		}
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL20.glUniform1i(location, UNIT);
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL13.glActiveTexture(previousUnit);
-		int origin = GL20.glGetUniformLocation(program, ORIGIN);
+		int origin = GlLookups.location(program, ORIGIN);
 		if (origin >= 0) {
 			GL20.glUniform2i(origin, originX == Integer.MIN_VALUE ? 0 : originX, originZ);
 		}

@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
+import me.bewf.luceat.client.light.GlLookups;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.config.ShadowQuality;
 import me.bewf.luceat.client.light.GlUnpack;
@@ -62,12 +63,12 @@ public final class PatternAtlas {
 		if (texture == 0) {
 			return;
 		}
-		int location = GL20.glGetUniformLocation(program, SAMPLER);
+		int location = GlLookups.location(program, SAMPLER);
 		if (location < 0) {
 			return;
 		}
 		GL20.glUniform1i(location, UNIT);
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		GL13.glActiveTexture(GL13.GL_TEXTURE0 + UNIT);
 		GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
 		GL13.glActiveTexture(previousUnit);

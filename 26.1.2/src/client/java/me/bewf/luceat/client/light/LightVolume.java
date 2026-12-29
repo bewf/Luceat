@@ -217,13 +217,13 @@ public final class LightVolume {
 		if (!capable()) {
 			return;
 		}
-		int lightLocation = GL20.glGetUniformLocation(program, LIGHT_SAMPLER);
-		int directionLocation = GL20.glGetUniformLocation(program, DIRECTION_SAMPLER);
-		int emitLocation = GL20.glGetUniformLocation(program, EMIT_SAMPLER);
+		int lightLocation = GlLookups.location(program, LIGHT_SAMPLER);
+		int directionLocation = GlLookups.location(program, DIRECTION_SAMPLER);
+		int emitLocation = GlLookups.location(program, EMIT_SAMPLER);
 		if (lightLocation < 0 && directionLocation < 0 && emitLocation < 0) {
 			return;
 		}
-		int previousUnit = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+		int previousUnit = GlLookups.activeUnit();
 		if (lightLocation >= 0) {
 			GL20.glUniform1i(lightLocation, LIGHT_UNIT);
 			GL13.glActiveTexture(GL13.GL_TEXTURE0 + LIGHT_UNIT);
