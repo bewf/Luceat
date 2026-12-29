@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 public final class ShadowCache {
 	public static final int SIDE = 40;
 	public static final int HALF = SIDE / 2;
-	public static final int AXIS = 4;
+	public static final int AXIS = 5;
 	public static final int SLOTS = AXIS * AXIS * AXIS;
 	public static final int ATLAS = SIDE * AXIS;
 	public static final String SAMPLER = "u_LuceatCache";
@@ -203,6 +203,17 @@ public final class ShadowCache {
 			}
 			if (ready[slot]) {
 				codes[index] = slot + 1;
+			}
+		}
+		// a volume that is already built costs nothing to keep using past the shadow distance
+		for (int i = 0; i < count; i++) {
+			LightSource light = lights.get(i);
+			if (codes[i] != 0 || !light.placed() || light.noShadow()) {
+				continue;
+			}
+			Integer found = bySlot.get(keyOf(light));
+			if (found != null && ready[found]) {
+				codes[i] = found + 1;
 			}
 		}
 		Stats.record(Stats.CACHE, System.nanoTime() - started);

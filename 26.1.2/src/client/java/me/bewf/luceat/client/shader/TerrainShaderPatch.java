@@ -440,7 +440,7 @@ public final class TerrainShaderPatch {
 			    }
 			    vec3 voxel = at + u_LuceatCamFrac.xyz - vec3(ivec3(floor(lightPos + u_LuceatCamFrac.xyz))) + @CACHE_HALF@;
 			    voxel = clamp(voxel, vec3(0.5), vec3(@CACHE_SIDE@ - 0.5));
-			    vec3 base = vec3(ivec3(slot & 3, (slot >> 2) & 3, slot >> 4)) * @CACHE_SIDE@;
+			    vec3 base = vec3(ivec3(slot % @CACHE_AXIS@, slot / @CACHE_AXIS@ % @CACHE_AXIS@, slot / (@CACHE_AXIS@ * @CACHE_AXIS@))) * @CACHE_SIDE@;
 			    vec3 seen = texture(@CACHE@, (base + voxel) * @CACHE_INV@).rgb;
 			    return mix(seen, vec3(1.0), smoothstep(@CACHE_FADE@, @CACHE_REACH@, gap2));
 			}
@@ -1405,7 +1405,7 @@ public final class TerrainShaderPatch {
 			            float curved = luceatCurve(level, clamp((light.w - dayCut) * 0.0666667, 0.0, 1.0));
 			            float share = curved * max(tint.r, max(tint.g, tint.b)) * invSum;
 			            float keep = level > 0.0 ? luceatRamp(share, 0.006, 71.4286) : 1.0;
-			            if (keep <= 0.0) {
+			            if (keep <= 0.0 && bounceLevel <= 0.0) {
 			                continue;
 			            }
 			            curved *= keep;
@@ -1435,7 +1435,9 @@ public final class TerrainShaderPatch {
 			                power = curved * lambert * facing * strength * luceatAim(shape, -toLight);
 			            }
 #ifdef LUCEAT_RAYS
-			            bool shadowAny = shadowFade > 0.01 && !noShadow;
+			            // stored shadows are one lookup, so only the traced ones fade with distance
+			            float shadowHere = stored >= 0 && u_LuceatState.y > 0.5 ? 1.0 : shadowFade;
+			            bool shadowAny = shadowHere > 0.01 && !noShadow;
 			            bool directShadowed = shadowAny && power * u_LuceatState.z * fade * tintPeak > 0.02;
 			            vec3 kept = vec3(1.0);
 			            if (directShadowed || (shadowAny && bounceLevel > 0.0 && ndotl < 0.6)) {
@@ -1451,7 +1453,7 @@ public final class TerrainShaderPatch {
 			                vec3 visible = vec3(1.0);
 #ifdef LUCEAT_RAYS
 			                if (directShadowed) {
-			                    visible = mix(vec3(1.0), kept, u_LuceatOptions.z * shadowFade);
+			                    visible = mix(vec3(1.0), kept, u_LuceatOptions.z * shadowHere);
 			                }
 #endif
 			                vec3 direct = tint * (u_LuceatState.z * power) * visible;
@@ -1464,15 +1466,17 @@ public final class TerrainShaderPatch {
 			                }
 #endif
 			            }
-			            if (bounceLevel > 0.0 && ndotl < 0.6) {
+			            // eased out, a hard cut here drew circles on floors
+			            float turnedAway = (1.0 - clamp(ndotl, 0.0, 1.0)) * (1.0 - smoothstep(0.2, 0.6, ndotl));
+			            if (bounceLevel > 0.0 && turnedAway > 0.0) {
 			                float curvedBounce = bounceLevel / (4.0 - 3.0 * bounceLevel);
 			                float seen = 1.0;
 #ifdef LUCEAT_RAYS
 			                if (shadowAny) {
-			                    seen = mix(1.0, dot(kept, vec3(0.3333333)), u_LuceatOptions.z * shadowFade);
+			                    seen = mix(1.0, dot(kept, vec3(0.3333333)), u_LuceatOptions.z * shadowHere);
 			                }
 #endif
-			                vec3 reflected = tint * (u_LuceatState.z * bounce * 0.2 * curvedBounce * (1.0 - clamp(ndotl, 0.0, 1.0)) * strength * seen);
+			                vec3 reflected = tint * (u_LuceatState.z * bounce * 0.2 * curvedBounce * turnedAway * strength * seen);
 			                live += reflected;
 			                liveSquares += reflected * reflected;
 			            }
@@ -1531,6 +1535,7 @@ public final class TerrainShaderPatch {
 			.replace("@CACHE_HALF@", ShadowCache.HALF + ".0")
 			.replace("@CACHE_SIDE@", ShadowCache.SIDE + ".0")
 			.replace("@CACHE_INV@", Float.toString(1.0F / ShadowCache.ATLAS))
+			.replace("@CACHE_AXIS@", Integer.toString(ShadowCache.AXIS))
 			.replace("@CACHE_REACH@", Double.toString(ShadowCache.RADIUS * ShadowCache.RADIUS))
 			.replace("@CACHE_FADE@", Double.toString((ShadowCache.RADIUS - 3.5) * (ShadowCache.RADIUS - 3.5)))
 			.replace("@SPREAD@", LightSpread.SAMPLER)

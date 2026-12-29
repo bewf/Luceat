@@ -34,7 +34,6 @@ public final class PlacedLights {
 	private static final int SWEEP_FRAMES = 20;
 	private static final int MAX_CANDIDATES = 16384;
 	private static final int TABLE = 8192;
-	private static final double CLOSE = 7.0;
 	private static final double SETTLE = 3.0;
 	private static final int[] SIZES = {0, 2, 4, 8};
 	private static final int DENSE_HARD = 24;
@@ -137,6 +136,8 @@ public final class PlacedLights {
 	private static final boolean[] open = new boolean[TABLE];
 	private static final int[] spans = new int[TABLE];
 	private static final boolean[] flame = new boolean[TABLE];
+	private static final boolean[] unshadowed = new boolean[TABLE];
+	private static final byte[] shapes = new byte[TABLE];
 	private static final int[] touched = new int[TABLE];
 
 	private static int frame;
@@ -493,10 +494,11 @@ public final class PlacedLights {
 			cg[total] = sumG[slot] / weight * crowd;
 			cb[total] = sumB[slot] / weight * crowd;
 			cl[total] = level;
-			cf[total] = flame[slot] && members[slot] == 1;
-			cn[total] = true;
-			cv[total] = open[slot] ? 0 : Math.max(0, natural[slot] - spans[slot]);
-			csh[total] = 0;
+			boolean alone = members[slot] == 1;
+			cf[total] = flame[slot] && alone;
+			cn[total] = !alone || unshadowed[slot];
+			cv[total] = open[slot] ? 0 : Math.max(0, natural[slot] - (alone ? 0 : spans[slot]));
+			csh[total] = alone ? shapes[slot] : 0;
 			cid[total] = LightSmoother.key(6, (int) (tableKey[slot] ^ (tableKey[slot] >>> 32)), (int) (tableKey[slot] >>> 62));
 			ck[total] = tableKey[slot];
 			cs[total] = score(level, distance) * kept(ck[total]);
@@ -538,7 +540,8 @@ public final class PlacedLights {
 			tier = distance <= near ? 0 : distance <= near * 2.0 ? 2 : 3;
 		}
 		if (dense) {
-			tier = Math.max(tier, massive ? (distance <= CLOSE ? 2 : 3) : (distance <= CLOSE ? 1 : 2));
+			// packed sections group the same at any distance, or walking up to them changes the light
+			tier = Math.max(tier, massive ? 3 : 1);
 		}
 		return tier;
 	}
@@ -587,6 +590,7 @@ public final class PlacedLights {
 				open[slot] = false;
 				spans[slot] = size;
 				flame[slot] = false;
+				unshadowed[slot] = false;
 				touched[groups++] = slot;
 				break;
 			}
@@ -608,6 +612,8 @@ public final class PlacedLights {
 		natural[slot] = Math.max(natural[slot], section.vanilla[i]);
 		open[slot] |= section.vanilla[i] == 0;
 		flame[slot] |= section.fire[i];
+		unshadowed[slot] |= section.noShadow[i];
+		shapes[slot] = section.shape[i];
 		return groups;
 	}
 
