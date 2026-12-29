@@ -13,6 +13,7 @@ import me.bewf.luceat.client.shadow.ShadowCache;
 import me.bewf.luceat.client.shadow.ShadowVolume;
 import me.bewf.luceat.client.shadow.ShapeMasks;
 import me.bewf.luceat.client.shadow.SunCache;
+import me.bewf.luceat.client.shadow.SunMap;
 import me.bewf.luceat.client.shader.ShaderVariant;
 import me.bewf.luceat.client.shader.TerrainShaderPatch;
 
@@ -103,6 +104,7 @@ public final class LightEngine {
 		ShadowVolume.bind(program);
 		ShadowCache.bind(program);
 		SunCache.bind(program);
+		SunMap.bind(program);
 		LightVolume.bind(program);
 		EmitterMap.bind(program);
 		EmissionAtlas.bind(program);

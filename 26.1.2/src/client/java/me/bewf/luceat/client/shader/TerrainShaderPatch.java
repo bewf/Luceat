@@ -657,6 +657,52 @@ public final class TerrainShaderPatch {
 			    return 0.5 * (a + b);
 			}
 
+			uniform sampler2D u_LuceatSunMap;
+			uniform vec4 u_LuceatSunMapU;
+			uniform vec4 u_LuceatSunMapV;
+			uniform vec4 u_LuceatSunMapS;
+			uniform ivec3 u_LuceatSunMapCell;
+			uniform vec2 u_LuceatSunMapMid;
+
+			// share of the sun from the sun map, and how far inside the map the spot is
+			float luceatSunMapped(vec3 pos, vec3 normal, float facing, bool leafy, out float cover) {
+			    cover = 0.0;
+			    if (u_LuceatSunMapS.w < 0.5) {
+			        return 1.0;
+			    }
+			    vec3 q = pos + vec3(u_LuceatCamBlock.xyz - u_LuceatSunMapCell) + u_LuceatCamFrac.xyz + normal * 0.04;
+			    vec2 at = (vec2(dot(q, u_LuceatSunMapU.xyz), dot(q, u_LuceatSunMapV.xyz)) - u_LuceatSunMapMid) / (2.0 * u_LuceatSunMapU.w) + 0.5;
+			    vec2 edge = min(at, 1.0 - at);
+			    float deep = dot(q, u_LuceatSunMapS.xyz);
+			    cover = smoothstep(0.004, 0.08, min(edge.x, edge.y)) * (1.0 - smoothstep(u_LuceatSunMapV.w - 8.0, u_LuceatSunMapV.w - 1.0, abs(deep)));
+			    if (cover <= 0.0) {
+			        return 1.0;
+			    }
+			    float side = float(textureSize(u_LuceatSunMap, 0).x);
+			    float texel = 2.0 * u_LuceatSunMapU.w / side;
+			    // plants are thin cards, so they skip their own block
+			    float slack = leafy ? 0.75 : 0.02 + texel * 0.4 / max(facing, 0.2);
+			    float len = 2.0 * u_LuceatSunMapV.w;
+			    float depth = (u_LuceatSunMapV.w - deep - slack) / len;
+			    // each tap is compared where this face would be under it, so shadows can start right at the base
+			    vec2 slope = leafy ? vec2(0.0) : vec2(dot(normal, u_LuceatSunMapU.xyz), dot(normal, u_LuceatSunMapV.xyz)) * (texel / (max(facing, 0.15) * len));
+			    vec2 grid = at * side;
+			    ivec2 base = ivec2(floor(grid));
+			    vec2 f = fract(grid) - 0.5;
+			    vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+			    vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+			    float lit = 0.0;
+			    for (int j = 0; j < 3; j++) {
+			        for (int i = 0; i < 3; i++) {
+			            vec4 t = texelFetch(u_LuceatSunMap, base + ivec2(i - 1, j - 1), 0);
+			            float tap = depth + dot(slope, vec2(float(i - 1) - f.x, float(j - 1) - f.y));
+			            float seen = tap > t.r + t.g / 255.0 ? 0.0 : (tap > t.b + 0.005 ? t.a : 1.0);
+			            lit += seen * wx[i] * wy[j];
+			        }
+			    }
+			    return lit;
+			}
+
 			vec3 luceatSun(vec3 pos, vec3 normal, vec4 baseColor) {
 			    float power = u_LuceatSun.w;
 			    float sky = max(baseColor.r, max(baseColor.g, baseColor.b));
@@ -694,7 +740,11 @@ public final class TerrainShaderPatch {
 			                float highest = max(distant.r, max(distant.g, distant.b));
 			                settled = inside > 0.999 && (lowest > 0.985 || highest < 0.012);
 			            }
-			            if (settled) {
+			            float cover = 0.0;
+			            float mapped = luceatSunMapped(pos, normal, facing, leafy, cover);
+			            if (cover >= 0.999) {
+			                // nothing further to trace
+			            } else if (settled) {
 			                seen = distant;
 			            } else {
 			                if (closeBlend > 0.001) {
@@ -720,6 +770,12 @@ public final class TerrainShaderPatch {
 			                if (volume && closeBlend < 0.999) {
 			                    seen = mix(distant, seen, closeBlend);
 			                }
+			            }
+			            if (cover > 0.0) {
+			                // the coarse volume still knows the colour of stained glass
+			                float strongest = max(distant.r, max(distant.g, distant.b));
+			                vec3 glass = strongest > 0.05 ? distant / strongest : vec3(1.0);
+			                seen = mix(seen, glass * mapped, cover);
 			            }
 			            if (u_EntHead.x > 0.5) {
 			                seen *= luceatEntityShadow(pos + normal * 0.04, sun, 40.0);

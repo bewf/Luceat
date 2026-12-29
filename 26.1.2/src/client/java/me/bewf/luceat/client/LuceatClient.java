@@ -43,7 +43,10 @@ public class LuceatClient implements ClientModInitializer {
 			me.bewf.luceat.client.light.EndPortalSparks.tick(client);
 			me.bewf.luceat.client.sky.CloudMist.tick(client);
 		});
-		LevelRenderEvents.END_MAIN.register(context -> GodRayPass.run(Minecraft.getInstance()));
+		LevelRenderEvents.END_MAIN.register(context -> {
+			me.bewf.luceat.client.shadow.SunMap.render(Minecraft.getInstance());
+			GodRayPass.run(Minecraft.getInstance());
+		});
 		UpdateChecker.check();
 		me.bewf.luceat.client.extras.Sparkle.startNameLookup();
 		Luceat.LOGGER.info("Luceat client loaded");
