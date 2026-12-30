@@ -1373,7 +1373,6 @@ public final class TerrainShaderPatch {
 			        }
 			    }
 #endif
-			    float vanillaOpen = smoothstep(0.004, 0.035, dot(blockPart, vec3(0.299, 0.587, 0.114)));
 			    vec3 viewDir = normalize(-pos);
 			    int probes = 0;
 			    int probeCap = int(u_LuceatMore.z * quality + 0.5);
@@ -1423,7 +1422,9 @@ public final class TerrainShaderPatch {
 			            if (placed && vanillaReach > 0) {
 			                vec3 gap = abs(toLight);
 			                float expected = float(vanillaReach) - (gap.x + gap.y + gap.z) - 1.0;
-			                strength *= mix(1.0, vanillaOpen, smoothstep(0.0, 2.0, expected));
+			                // the game's light goes round walls, so getting far less of it than a clear path
+			                // would means something is in the way
+			                strength *= 1.0 - smoothstep(0.5, 3.0, expected - v_LuceatLevel);
 			            }
 			            if (placed && level > 0.0) {
 			                placedCover += basis;
