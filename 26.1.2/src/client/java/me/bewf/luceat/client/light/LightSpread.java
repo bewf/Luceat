@@ -99,6 +99,10 @@ public final class LightSpread {
 			    if (i >= int(u_LuceatState.x)) {
 			        return;
 			    }
+			    // placed lights bend in the terrain shader, this field only carries moving ones
+			    if ((int(u_LuceatColor[i].w + 0.5) & 1) != 0) {
+			        return;
+			    }
 			    vec4 light = u_LuceatPosRadius[i];
 			    ivec3 world = ivec3(floor(light.xyz + u_LuceatCamFrac.xyz)) + u_LuceatCamBlock.xyz;
 			    ivec3 away = world - u_LuceatCamBlock.xyz;
@@ -206,19 +210,27 @@ public final class LightSpread {
 
 	private static long signature(List<LightSource> lights, Vec3 camera) {
 		long h = 1469598103934665603L;
-		h = (h ^ (long) Math.floor(camera.x)) * 1099511628211L;
-		h = (h ^ (long) Math.floor(camera.y)) * 1099511628211L;
-		h = (h ^ (long) Math.floor(camera.z)) * 1099511628211L;
-		h = (h ^ ShadowVolume.revision()) * 1099511628211L;
 		int count = Math.min(lights.size(), LightBuffer.MAX_LIGHTS);
-		h = (h ^ count) * 1099511628211L;
+		int moving = 0;
 		for (int i = 0; i < count; i++) {
 			LightSource light = lights.get(i);
+			if (light.placed()) {
+				continue;
+			}
+			moving++;
 			h = (h ^ (long) Math.floor(light.x() * 2.0)) * 1099511628211L;
 			h = (h ^ (long) Math.floor(light.y() * 2.0)) * 1099511628211L;
 			h = (h ^ (long) Math.floor(light.z() * 2.0)) * 1099511628211L;
 			h = (h ^ (long) (light.radius() * 0.2F)) * 1099511628211L;
 			h = (h ^ (long) (light.red() * 7.0F) ^ (long) (light.green() * 7.0F) << 3 ^ (long) (light.blue() * 7.0F) << 6) * 1099511628211L;
+		}
+		h = (h ^ moving) * 1099511628211L;
+		// with nothing moving the field is empty, so walking around must not wake it
+		if (moving > 0) {
+			h = (h ^ (long) Math.floor(camera.x)) * 1099511628211L;
+			h = (h ^ (long) Math.floor(camera.y)) * 1099511628211L;
+			h = (h ^ (long) Math.floor(camera.z)) * 1099511628211L;
+			h = (h ^ ShadowVolume.revision()) * 1099511628211L;
 		}
 		return h;
 	}

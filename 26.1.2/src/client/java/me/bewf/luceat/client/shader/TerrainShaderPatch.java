@@ -1329,6 +1329,10 @@ public final class TerrainShaderPatch {
 			    bool reached = false;
 			    int slotCap = int(u_LuceatSun2.w + 0.5);
 			    int taken = 0;
+#ifdef LUCEAT_SPREAD
+			    vec3 hueSum = vec3(0.0);
+			    float hueWeight = 0.0;
+#endif
 			    for (int g = 0; g < luceatTexels && taken < slotCap; g++) {
 			        uvec4 slots = texelFetch(@GRID@, ivec3(gc.x * @TEXELS@ + g, gc.y, gc.z), 0);
 			        for (int c = 0; c < luceatPer; c++) {
@@ -1347,8 +1351,14 @@ public final class TerrainShaderPatch {
 			                continue;
 			            }
 			            vec4 colour = u_LuceatColor[int(id) - 1];
-			            float weight = luceatCurve(level, clamp((light.w - dayCut) * 0.0666667, 0.0, 1.0)) * max(colour.r, max(colour.g, colour.b));
-			            sumPower += weight;
+			            float near = luceatCurve(level, clamp((light.w - dayCut) * 0.0666667, 0.0, 1.0));
+			            sumPower += near * max(colour.r, max(colour.g, colour.b));
+#ifdef LUCEAT_SPREAD
+			            if ((int(colour.w + 0.5) & 1) != 0) {
+			                hueSum += colour.rgb * near;
+			                hueWeight += near;
+			            }
+#endif
 			        }
 			    }
 			    if (!reached) {
@@ -1500,7 +1510,14 @@ public final class TerrainShaderPatch {
 			            float level = min(peak, 1.0);
 			            field *= pow(level / (4.0 - 3.0 * level), u_LuceatBakeParams.z) / peak;
 			        }
-			        total += field * (u_LuceatState.z * u_LuceatExtra.w * edge * (1.0 - smoothstep(0.0, 0.6, direct)));
+			        // the field only covers blocks near you, so placed lights bend along the game's own
+			        // block light instead, which is the same at any distance
+			        vec3 bent = field * edge;
+			        if (hueWeight > 0.0) {
+			            float flood = v_LuceatLevel / 15.0;
+			            bent = max(bent, hueSum * (flood / (4.0 - 3.0 * flood) / hueWeight));
+			        }
+			        total += bent * (u_LuceatState.z * u_LuceatExtra.w * (1.0 - smoothstep(0.0, 0.6, direct)));
 			    }
 #endif
 			    luceatSpec = shiny / (1.0 + 3.0 * shiny) * fade;
