@@ -50,7 +50,7 @@ public final class LightBuffer {
 		}
 		this.scratch.putInt(SunCache.originX()).putInt(SunCache.originY()).putInt(SunCache.originZ()).putInt(SunCache.ready() ? 1 : 0);
 		this.scratch.putInt(LightVolume.originX()).putInt(LightVolume.originY()).putInt(LightVolume.originZ()).putInt(LightVolume.ready() ? 1 : 0);
-		this.scratch.putFloat(config.flicker * 0.25F).putFloat(config.emissiveGlow).putFloat(config.lightFalloff).putFloat(config.waterStyle);
+		this.scratch.putFloat(config.flicker * Flame.SWING).putFloat(config.emissiveGlow).putFloat(config.lightFalloff).putFloat(config.waterStyle);
 		this.scratch.putFloat(1.0F).putFloat(config.portalDepth).putFloat(me.bewf.luceat.client.sky.GroundFog.strength(config)).putFloat(config.sunGlint ? 1.0F : 0.0F);
 		for (int i = 0; i < MAX_LIGHTS; i++) {
 			if (i < count) {
@@ -63,10 +63,18 @@ public final class LightBuffer {
 				this.scratch.putFloat(0.0F).putFloat(0.0F).putFloat(0.0F).putFloat(0.0F);
 			}
 		}
+		float seconds = ShaderClock.seconds();
 		for (int i = 0; i < MAX_LIGHTS; i++) {
 			if (i < count) {
 				LightSource light = lights.get(i);
-				this.scratch.putFloat(light.red()).putFloat(light.green()).putFloat(light.blue()).putFloat((light.placed() ? 1.0F : 0.0F) + (light.noShadow() || light.placed() && config.placedShadows == ShadowQuality.OFF ? 2.0F : 0.0F) + (config.hideBehindBlocks ? 4.0F * Math.min(15, Math.max(0, light.vanilla())) : 0.0F) + 64.0F * ShadowCache.slotCode(i) + 65536.0F * light.shape());
+				float swing = config.flicker * light.flicker();
+				if (swing > 0.0F) {
+					swing *= Flame.noise(seconds, Flame.seedByte(light.id()));
+				}
+				float gain = 1.0F + Flame.SWING * swing;
+				// a flash burns hotter, so it goes a little yellow as well as brighter
+				float hot = 0.12F * Math.max(swing, 0.0F);
+				this.scratch.putFloat(light.red() * gain).putFloat(light.green() * (gain + hot)).putFloat(light.blue() * gain).putFloat((light.placed() ? 1.0F : 0.0F) + (light.noShadow() || light.placed() && config.placedShadows == ShadowQuality.OFF ? 2.0F : 0.0F) + (config.hideBehindBlocks ? 4.0F * Math.min(15, Math.max(0, light.vanilla())) : 0.0F) + 64.0F * ShadowCache.slotCode(i) + 65536.0F * light.shape());
 			} else {
 				this.scratch.putFloat(0.0F).putFloat(0.0F).putFloat(0.0F).putFloat(0.0F);
 			}

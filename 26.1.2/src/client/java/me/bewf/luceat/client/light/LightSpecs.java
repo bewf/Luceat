@@ -93,8 +93,8 @@ public final class LightSpecs {
 			colour = colourOf(stack, config.textureColours);
 		}
 		boolean hidden = BlockRules.noShadow(stack.getItem() instanceof BlockItem blockItem ? blockItem.getBlock() : null, custom);
-		boolean flame = LightSource.flameId(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
-		return new LightSpec(level, colour[0], colour[1], colour[2], hidden, flame);
+		float flicker = LightSource.flickerOf(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(), LightSource.warm(colour[0], colour[2], level));
+		return new LightSpec(level, colour[0], colour[1], colour[2], hidden, flicker);
 	}
 
 	public static LightSpec glowFrame(ItemStack stack) {

@@ -879,25 +879,23 @@ public final class TerrainShaderPatch {
 			}
 
 			float luceatSlot(uint slot, uint seed) {
-			    uint x = luceatHash(slot, seed);
-			    if ((x & 0x300u) == 0u) {
-			        x = luceatHash(slot - 1u, seed);
-			    }
-			    float n = float(x) / 4294967295.0 * 2.0 - 1.0;
-			    return sign(n) * pow(abs(n), 1.5);
+			    return float(luceatHash(slot, seed)) / 4294967295.0 * 2.0 - 1.0;
 			}
 
 			float luceatLayer(float t, float rate, uint seed) {
 			    float x = t * rate;
 			    float slot = floor(x);
-			    float ramp = clamp((x - slot) / 0.5, 0.0, 1.0);
-			    ramp = ramp * ramp * (3.0 - 2.0 * ramp);
+			    float f = x - slot;
 			    uint index = uint(slot);
-			    return mix(luceatSlot(index, seed), luceatSlot(index + 1u, seed), ramp);
+			    return mix(luceatSlot(index, seed), luceatSlot(index + 1u, seed), f * f * (3.0 - 2.0 * f));
 			}
 
 			float luceatFlame(float t, uint seed) {
-			    return 0.7 * luceatLayer(t, 1.9, seed) + 0.3 * luceatLayer(t, 4.1, seed * 31u + 7u);
+			    float n = 0.35 * luceatLayer(t, 7.0 / 3.0, seed)
+			        + 0.35 * luceatLayer(t, 20.0 / 3.0, seed * 31u + 7u)
+			        + 0.3 * luceatLayer(t, 12.0, seed * 131u + 13u);
+			    float shaped = n > 0.0 ? n * (0.6 + 1.8 * n) : n * 0.3;
+			    return clamp(shaped - 0.11, -0.4, 1.0);
 			}
 
 			float luceatFlameAt(vec3 at, vec3 span) {

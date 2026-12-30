@@ -87,7 +87,7 @@ public final class EntityLights {
 		Vec3 position = entity.getPosition(partialTick);
 		Vec3 centre = new Vec3(position.x, position.y + entity.getBbHeight() * 0.5, position.z);
 		Vec3 placed = LightPlacement.settle(level, entity, LightSmoother.key(3, entity.getId(), 0), entity.getEyePosition(partialTick), centre);
-		out.add(new LightSource(placed.x, placed.y, placed.z, spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.fire(), LightSmoother.key(3, entity.getId(), 0)));
+		out.add(new LightSource(placed.x, placed.y, placed.z, spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.flicker(), LightSmoother.key(3, entity.getId(), 0)));
 	}
 
 	private static void addFrame(List<LightSource> out, ItemFrame frame) {
@@ -101,7 +101,7 @@ public final class EntityLights {
 			centre.x + facing.getStepX() * 0.4,
 			centre.y + facing.getStepY() * 0.4,
 			centre.z + facing.getStepZ() * 0.4,
-			spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.fire(), LightSmoother.key(4, frame.getId(), 0), spec.noShadow()
+			spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.flicker(), LightSmoother.key(4, frame.getId(), 0), spec.noShadow()
 		));
 	}
 
@@ -110,7 +110,7 @@ public final class EntityLights {
 		if (spec.level() > 0) {
 			counts.add(Math.max(1, entity.getItem().getCount()));
 			Vec3 position = entity.getPosition(partialTick);
-			out.add(new LightSource(position.x, position.y + 0.25, position.z, spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.fire(), LightSmoother.key(2, entity.getId(), 0), spec.noShadow()));
+			out.add(new LightSource(position.x, position.y + 0.25, position.z, spec.red(), spec.green(), spec.blue(), spec.level(), false, spec.flicker(), LightSmoother.key(2, entity.getId(), 0), spec.noShadow()));
 		}
 	}
 
@@ -153,7 +153,7 @@ public final class EntityLights {
 				members += counts.get(j);
 			}
 			float radius = strongest;
-			out.add(new LightSource(x / weight, y / weight, z / weight, red / weight, green / weight, blue / weight, radius, false, first.fire(), first.id()));
+			out.add(new LightSource(x / weight, y / weight, z / weight, red / weight, green / weight, blue / weight, radius, false, first.flicker(), first.id()));
 		}
 	}
 

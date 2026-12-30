@@ -24,7 +24,7 @@ public final class LightSmoother {
 		float radius;
 		float target;
 		boolean placed;
-		boolean fire;
+		float flicker;
 		boolean noShadow;
 		int vanilla;
 		int shape;
@@ -61,9 +61,7 @@ public final class LightSmoother {
 		float dt = lastNanos == 0L ? 0.016F : Math.min(0.1F, (now - lastNanos) / 1.0E9F);
 		lastNanos = now;
 		frame++;
-		float flicker = LuceatConfig.get().flicker;
 		boolean directional = LuceatConfig.get().directionalLights;
-		float seconds = (float) ((now / 1_000_000L) % 1_000_000L / 1000.0);
 		float ease = LuceatConfig.get().lightEase;
 		boolean instant = ease < 0.02F;
 		float easeRadius = instant ? 1.0F : 1.0F - (float) Math.exp(-dt / (RADIUS_SECONDS * ease));
@@ -95,7 +93,7 @@ public final class LightSmoother {
 			state.green = light.green();
 			state.blue = light.blue();
 			state.placed = light.placed();
-			state.fire = light.fire();
+			state.flicker = light.flicker();
 			state.noShadow = light.noShadow();
 			state.vanilla = light.vanilla();
 			state.shape = directional ? light.shape() : 0;
@@ -124,12 +122,7 @@ public final class LightSmoother {
 			State state = STATES.get(key);
 			float curve = state.fade * state.fade * (3.0F - 2.0F * state.fade);
 			float radius = state.radius * curve;
-			if (state.fire && flicker > 0.0F) {
-				float noise = Flame.noise(seconds, Flame.seedByte(key));
-				// a fixed light reaches far, so a small change in reach already moves the whole room
-				radius += flicker * (state.placed ? 0.35F : 1.3F) * noise;
-			}
-			result.add(new LightSource(state.x, state.y, state.z, state.red, state.green, state.blue, Math.max(radius, 0.0F), state.placed, state.fire, key, state.noShadow, state.vanilla, state.shape));
+			result.add(new LightSource(state.x, state.y, state.z, state.red, state.green, state.blue, Math.max(radius, 0.0F), state.placed, state.flicker, key, state.noShadow, state.vanilla, state.shape));
 		}
 		return result;
 	}

@@ -3,6 +3,7 @@ package me.bewf.luceat.client.gui.preview;
 import java.util.List;
 
 import me.bewf.luceat.client.config.LuceatConfig;
+import me.bewf.luceat.client.light.Flame;
 import me.bewf.luceat.client.sky.LuceatClouds;
 
 public final class PreviewRenderer {
@@ -89,15 +90,13 @@ public final class PreviewRenderer {
 		public void render(float time, int width, int height, int[] out) {
 			double phase = time / LOOP_SECONDS * Math.PI * 2.0;
 			double seconds = time;
-			List<Light> lights = PreviewLights.build(scene, config, 0.0, Double.NaN, Double.NaN, Double.NaN);
+			List<Light> lights = PreviewLights.build(scene, config, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
 			Light[] flickered = new Light[lights.size()];
 			for (int i = 0; i < flickered.length; i++) {
 				Light l = lights.get(i);
-				if (l.fire() && config.flicker > 0.0F) {
-					double seed = (i * 37.31 + 11.0) % 100.0;
-					double base = Math.PI * 2.0 / LOOP_SECONDS;
-					double noise = 0.55 * Math.sin(seconds * base * 4.0 + seed) + 0.3 * Math.sin(seconds * base * 8.0 + seed * 1.7) + 0.15 * Math.sin(seconds * base * 15.0 + seed * 2.3);
-					l = l.withRadius((float) Math.max(0.0, l.radius() + config.flicker * 1.3 * noise));
+				float swing = config.flicker * l.flicker();
+				if (swing > 0.0F) {
+					l = l.flashed(swing * Flame.looped((float) seconds, Flame.seedByte(i + 11)));
 				}
 				if (i == 0 && scene.movable) {
 					l = l.at(l.x() + 0.9 * Math.sin(phase), l.y(), l.z() + 0.35 * Math.cos(phase));

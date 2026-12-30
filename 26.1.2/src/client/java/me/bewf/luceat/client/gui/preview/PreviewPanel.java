@@ -301,7 +301,7 @@ public final class PreviewPanel {
 			lastRenderMillis = (System.nanoTime() - submittedAt) / 1_000_000L;
 		}
 		boolean fire = live.flicker > 0.0F && live.enabled && hasFire(scene);
-		long bucket = fire ? System.nanoTime() / 150_000_000L : 0L;
+		long bucket = fire ? System.nanoTime() / 100_000_000L : 0L;
 		int base = Objects.hash(live.asJson(), LuceatClouds.previewType(live), scene.id, time, lookYaw, lookPitch, zoom, ow, oh, bucket);
 		long now = System.nanoTime();
 		if (base != lastBase) {
@@ -318,7 +318,7 @@ public final class PreviewPanel {
 
 	private static boolean hasFire(Scene scene) {
 		for (Light light : scene.lights) {
-			if (light.fire()) {
+			if (light.flicker() > 0.0F) {
 				return true;
 			}
 		}

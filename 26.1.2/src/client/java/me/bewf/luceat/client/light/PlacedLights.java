@@ -56,13 +56,13 @@ public final class PlacedLights {
 		float[] green = new float[4];
 		float[] blue = new float[4];
 		float[] level = new float[4];
-		boolean[] fire = new boolean[4];
+		float[] fire = new float[4];
 		boolean[] noShadow = new boolean[4];
 		byte[] vanilla = new byte[4];
 		byte[] tier = new byte[4];
 		byte[] shape = new byte[4];
 
-		void add(float px, float py, float pz, float[] colour, float power, boolean flame, boolean skipShadow, int natural, int form) {
+		void add(float px, float py, float pz, float[] colour, float power, float flame, boolean skipShadow, int natural, int form) {
 			if (count == x.length) {
 				int size = count * 2;
 				x = Arrays.copyOf(x, size);
@@ -111,7 +111,7 @@ public final class PlacedLights {
 	private static final float[] cg = new float[MAX_CANDIDATES];
 	private static final float[] cb = new float[MAX_CANDIDATES];
 	private static final float[] cl = new float[MAX_CANDIDATES];
-	private static final boolean[] cf = new boolean[MAX_CANDIDATES];
+	private static final float[] cf = new float[MAX_CANDIDATES];
 	private static final boolean[] cn = new boolean[MAX_CANDIDATES];
 	private static final int[] cv = new int[MAX_CANDIDATES];
 	private static final byte[] csh = new byte[MAX_CANDIDATES];
@@ -135,7 +135,8 @@ public final class PlacedLights {
 	private static final int[] natural = new int[TABLE];
 	private static final boolean[] open = new boolean[TABLE];
 	private static final int[] spans = new int[TABLE];
-	private static final boolean[] flame = new boolean[TABLE];
+	private static final float[] flame = new float[TABLE];
+	private static final int[] burning = new int[TABLE];
 	private static final boolean[] unshadowed = new boolean[TABLE];
 	private static final byte[] shapes = new byte[TABLE];
 	private static final int[] touched = new int[TABLE];
@@ -357,11 +358,11 @@ public final class PlacedLights {
 		}
 		float power = Math.min(24.0F, BlockRules.emission(state) * LuceatConfig.get().placedReach);
 		String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-		boolean flames = LightSource.flameId(path) || path.endsWith("furnace") || path.equals("smoker");
+		float flames = LightSource.flickerOf(path, false);
 		if (rule != null) {
 			power = Math.min(24.0F, power * rule.radius);
 			if (rule.flicker >= 0) {
-				flames = rule.flicker > 0;
+				flames = rule.flicker == 0 ? 0.0F : flames > 0.0F ? flames : 1.0F;
 			}
 		}
 		boolean skip = BlockRules.noShadow(state.getBlock(), rule);
@@ -495,7 +496,8 @@ public final class PlacedLights {
 			cb[total] = sumB[slot] / weight * crowd;
 			cl[total] = level;
 			boolean alone = members[slot] == 1;
-			cf[total] = flame[slot] && alone;
+			// separate flames do not flash together, so a group of them evens out
+			cf[total] = burning[slot] == 0 ? 0.0F : flame[slot] / weight / (float) Math.sqrt(burning[slot]);
 			cn[total] = !alone || unshadowed[slot];
 			cv[total] = open[slot] ? 0 : Math.max(0, natural[slot] - (alone ? 0 : spans[slot]));
 			csh[total] = alone ? shapes[slot] : 0;
@@ -589,7 +591,8 @@ public final class PlacedLights {
 				natural[slot] = 0;
 				open[slot] = false;
 				spans[slot] = size;
-				flame[slot] = false;
+				flame[slot] = 0.0F;
+				burning[slot] = 0;
 				unshadowed[slot] = false;
 				touched[groups++] = slot;
 				break;
@@ -611,7 +614,10 @@ public final class PlacedLights {
 		members[slot]++;
 		natural[slot] = Math.max(natural[slot], section.vanilla[i]);
 		open[slot] |= section.vanilla[i] == 0;
-		flame[slot] |= section.fire[i];
+		if (section.fire[i] > 0.0F) {
+			flame[slot] += section.fire[i] * weight;
+			burning[slot]++;
+		}
 		unshadowed[slot] |= section.noShadow[i];
 		shapes[slot] = section.shape[i];
 		return groups;

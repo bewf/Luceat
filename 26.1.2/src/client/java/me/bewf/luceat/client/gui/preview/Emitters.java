@@ -1,6 +1,7 @@
 package me.bewf.luceat.client.gui.preview;
 
 import me.bewf.luceat.client.gui.preview.Light.Source;
+import me.bewf.luceat.client.light.LightSource;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,7 +19,7 @@ final class Emitters {
 		float[] c = colour(name);
 		double height = name.contains("torch") ? 0.75 : name.contains("campfire") ? 0.5 : name.contains("lantern") && !name.contains("sea") && !name.contains("jack") ? 0.5 : 0.5;
 		Light light = Light.of(Source.PLACED, x + 0.5, y + height, z + 0.5, level, c[0], c[1], c[2]);
-		return fire(name) ? light.asFire() : light;
+		return fire(name) ? light.asFire(LightSource.flickerOf(name, false)) : light;
 	}
 
 	static float[] colour(String name) {

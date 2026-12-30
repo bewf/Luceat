@@ -5,6 +5,7 @@ import java.util.List;
 
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.gui.preview.Light.Source;
+import me.bewf.luceat.client.light.Flame;
 
 final class PreviewLights {
 	private static final float[] DEFAULT_COLOUR = {1.0F, 0.7F, 0.35F};
@@ -12,7 +13,7 @@ final class PreviewLights {
 	private PreviewLights() {
 	}
 
-	// seconds drives the flicker, lx ly lz move the first light when not NaN
+	// seconds drives the flicker (NaN leaves it to the caller), lx ly lz move the first light when not NaN
 	static List<Light> build(Scene scene, LuceatConfig config, double seconds, double lx, double ly, double lz) {
 		List<Light> result = new ArrayList<>();
 		if (!config.enabled) {
@@ -42,10 +43,9 @@ final class PreviewLights {
 			if (l.textured() && !config.textureColours) {
 				l = l.withColour(DEFAULT_COLOUR[0], DEFAULT_COLOUR[1], DEFAULT_COLOUR[2]);
 			}
-			if (l.fire() && config.flicker > 0.0F) {
-				double seed = (index * 37.31) % 100.0;
-				double noise = 0.55 * Math.sin(seconds * 9.0 + seed) + 0.3 * Math.sin(seconds * 17.3 + seed * 1.7) + 0.15 * Math.sin(seconds * 31.0 + seed * 2.3);
-				l = l.withRadius((float) Math.max(0.0, l.radius() + config.flicker * 1.3 * noise));
+			float swing = config.flicker * l.flicker();
+			if (swing > 0.0F && !Double.isNaN(seconds)) {
+				l = l.flashed(swing * Flame.noise((float) seconds, Flame.seedByte(index)));
 			}
 			double dx = l.x() - scene.eye[0];
 			double dy = l.y() - scene.eye[1];

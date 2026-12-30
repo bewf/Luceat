@@ -34,7 +34,7 @@ public final class TestLoad {
 		for (int i = 0; i < SPOTS.length; i++) {
 			double[] spot = SPOTS[i];
 			float[] tint = TINTS[i];
-			out.add(new LightSource(camera.x + spot[0], camera.y + spot[1], camera.z + spot[2], tint[0], tint[1], tint[2], 14.0F, true, false, -1000L - i, false));
+			out.add(new LightSource(camera.x + spot[0], camera.y + spot[1], camera.z + spot[2], tint[0], tint[1], tint[2], 14.0F, true, 0.0F, -1000L - i, false));
 		}
 		return out;
 	}

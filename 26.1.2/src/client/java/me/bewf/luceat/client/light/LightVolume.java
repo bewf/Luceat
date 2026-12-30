@@ -55,7 +55,7 @@ public final class LightVolume {
 	private static final int MARCH_STEPS = ShapeMasks.RES * 3;
 	private static final double[][] TAPS = {{0.28, 0.28, 0.28}, {0.28, -0.28, -0.28}, {-0.28, 0.28, -0.28}, {-0.28, -0.28, 0.28}};
 
-	private record Bake(long id, double x, double y, double z, float red, float green, float blue, float radius, float contrast, boolean fire, boolean noShadow, int shape) {
+	private record Bake(long id, double x, double y, double z, float red, float green, float blue, float radius, float contrast, float flicker, boolean noShadow, int shape) {
 	}
 
 	private record Job(int generation, int blockSignature, int originX, int originY, int originZ, List<Bake> lights, Map<Long, Integer> hashes, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
@@ -263,7 +263,7 @@ public final class LightVolume {
 				stillNear.add(light.id());
 				continue;
 			}
-			out.add(new Bake(light.id(), light.x(), light.y(), light.z(), light.red(), light.green(), light.blue(), base, config.lightFalloff, light.fire(), light.noShadow() || skipShadows, light.shape()));
+			out.add(new Bake(light.id(), light.x(), light.y(), light.z(), light.red(), light.green(), light.blue(), base, config.lightFalloff, light.flicker(), light.noShadow() || skipShadows, light.shape()));
 		}
 		nearLive = stillNear;
 		return out;
@@ -280,7 +280,7 @@ public final class LightVolume {
 		h ^= Math.round(bake.radius() * 4.0F) * 0xFF51AFD7ED558CCDL;
 		h ^= Math.round(bake.contrast() * 32.0F) * 0x2545F4914F6CDD1DL;
 		h ^= bake.noShadow() ? 0x1234567L : 0L;
-		h ^= bake.fire() ? 0x7654321L : 0L;
+		h ^= Float.floatToIntBits(bake.flicker());
 		h ^= bake.shape() * 0x1B873593L;
 		return (int) (h ^ (h >>> 32));
 	}
@@ -596,9 +596,9 @@ public final class LightVolume {
 							pullX[index] += (float) (dx / distance) * share;
 							pullY[index] += (float) (dy / distance) * share;
 							pullZ[index] += (float) (dz / distance) * share;
-							if (bake.fire()) {
+							if (bake.flicker() > 0.0F) {
 								// only what is close to a flame flickers, or whole walls pulse in patches
-								float near = share * (float) Math.max(0.0, Math.min(1.0, (6.0 - distance) / 3.0));
+								float near = share * bake.flicker() * (float) Math.max(0.0, Math.min(1.0, (6.0 - distance) / 3.0));
 								fire[index] += near;
 								if (near > flameShare[index]) {
 									flameShare[index] = near;

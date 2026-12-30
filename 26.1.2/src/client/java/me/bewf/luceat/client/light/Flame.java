@@ -1,17 +1,23 @@
 package me.bewf.luceat.client.light;
 
 /**
- * Random stepped flame flicker. The same function is implemented in
- * TerrainShaderPatch (luceatFlame) for baked lights, so both must stay identical.
+ * Flame flicker: a mostly steady level with quick flashes above it. The same function is
+ * implemented in TerrainShaderPatch (luceatFlame) for baked lights, so both must stay identical.
  */
 public final class Flame {
-	private static final float HOLD_RAMP = 0.5F;
+	/** Brightness change at a full flash with the flicker slider at 1. */
+	public static final float SWING = 0.45F;
 
 	private Flame() {
 	}
 
 	public static float noise(float seconds, int seed) {
-		return 0.7F * layer(seconds, 1.9F, seed) + 0.3F * layer(seconds, 4.1F, seed * 31 + 7);
+		return noise(seconds, seed, false);
+	}
+
+	/** The same flame repeating every three seconds, for the looping menu preview. */
+	public static float looped(float seconds, int seed) {
+		return noise(seconds, seed, true);
 	}
 
 	public static int seedByte(long key) {
@@ -19,33 +25,30 @@ public final class Flame {
 		return top == 0 ? 1 : top;
 	}
 
-	private static float layer(float seconds, float rate, int seed) {
-		float x = seconds * rate;
-		int slot = (int) Math.floor(x);
-		float f = x - slot;
-		float ramp = Math.min(f / HOLD_RAMP, 1.0F);
-		ramp = ramp * ramp * (3.0F - 2.0F * ramp);
-		float from = slotValue(slot, seed);
-		float to = slotValue(slot + 1, seed);
-		return from + (to - from) * ramp;
+	private static float noise(float seconds, int seed, boolean loop) {
+		float n = 0.35F * layer(seconds * (7.0F / 3.0F), seed, loop ? 7 : 0)
+			+ 0.35F * layer(seconds * (20.0F / 3.0F), seed * 31 + 7, loop ? 20 : 0)
+			+ 0.3F * layer(seconds * 12.0F, seed * 131 + 13, loop ? 36 : 0);
+		// flames jump up far more than they sag
+		float shaped = n > 0.0F ? n * (0.6F + 1.8F * n) : n * 0.3F;
+		return Math.max(-0.4F, Math.min(shaped - 0.11F, 1.0F));
 	}
 
-	private static int hash(int slot, int seed) {
+	private static float layer(float x, int seed, int wrap) {
+		int slot = (int) Math.floor(x);
+		float f = x - slot;
+		float from = slotValue(wrap > 0 ? Math.floorMod(slot, wrap) : slot, seed);
+		float to = slotValue(wrap > 0 ? Math.floorMod(slot + 1, wrap) : slot + 1, seed);
+		return from + (to - from) * f * f * (3.0F - 2.0F * f);
+	}
+
+	private static float slotValue(int slot, int seed) {
 		int x = slot * 0x9E3779B1 ^ seed * 0x85EBCA6B;
 		x ^= x >>> 16;
 		x *= 0x7FEB352D;
 		x ^= x >>> 15;
 		x *= 0x846CA68B;
 		x ^= x >>> 16;
-		return x;
-	}
-
-	private static float slotValue(int slot, int seed) {
-		int x = hash(slot, seed);
-		if ((x & 0x300) == 0) {
-			x = hash(slot - 1, seed);
-		}
-		float n = (x & 0xFFFFFFFFL) / 4294967295.0F * 2.0F - 1.0F;
-		return Math.signum(n) * (float) Math.pow(Math.abs(n), 1.5);
+		return (x & 0xFFFFFFFFL) / 4294967295.0F * 2.0F - 1.0F;
 	}
 }
