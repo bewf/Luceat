@@ -198,6 +198,12 @@ public final class SunMap {
 		}
 	}
 
+	/** Where a point sits from the block the finished map measures from. */
+	public static float[] offset(Vec3 point) {
+		Aim aim = aims[front];
+		return new float[] { (float) (point.x - aim.x), (float) (point.y - aim.y), (float) (point.z - aim.z) };
+	}
+
 	/** Hands the finished map to the terrain shader, which must be the program in use. */
 	public static void bind(int target) {
 		int location = GlLookups.location(target, SAMPLER);

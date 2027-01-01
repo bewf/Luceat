@@ -21,6 +21,11 @@ uniform sampler2D InSampler;
 uniform sampler2D RaySampler;
 #else
 uniform sampler3D u_LuceatSunVolume;
+uniform sampler2D u_LuceatSunMap;
+uniform vec4 u_LuceatSunMapU;
+uniform vec4 u_LuceatSunMapV;
+uniform vec4 u_LuceatSunMapS;
+uniform vec2 u_LuceatSunMapMid;
 #endif
 
 layout(std140) uniform GodRayData {
@@ -32,6 +37,7 @@ layout(std140) uniform GodRayData {
     vec4 Water;
     vec4 Air;
     vec4 Limit;
+    vec4 Inside;
 };
 
 in vec2 texCoord;
@@ -107,12 +113,15 @@ void main() {
     if (Water.w > 0.0 && texture(DepthSampler, texCoord).r < 0.99999) {
         shaft *= 1.0 + 5.0 * Water.w * dust(dir, here * REACH);
     }
-    fragColor = vec4(base.rgb + shaft * (1.0 - 0.7 * base.rgb), base.a);
+    // under a roof whatever shows through a window is already bright, only the dark should glow
+    float dim = 1.0 - dot(base.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 keep = mix(1.0 - 0.7 * base.rgb, vec3(dim * dim), Inside.w);
+    fragColor = vec4(base.rgb + shaft * keep, base.a);
 }
 
 #else
 
-vec3 sunAt(vec3 p) {
+vec3 coarseSunAt(vec3 p) {
     vec3 span = vec3(textureSize(u_LuceatSunVolume, 0));
     vec3 rel = p + Shift.xyz;
     vec3 edge = min(rel, span - rel);
@@ -121,6 +130,33 @@ vec3 sunAt(vec3 p) {
         return vec3(1.0);
     }
     return mix(vec3(1.0), textureLod(u_LuceatSunVolume, rel / span, 0.0).rgb, inside);
+}
+
+// share of the sun at p going by the sharp map, or -1 outside it
+float mapAt(vec3 p) {
+    vec3 q = p + Inside.xyz;
+    vec2 at = (vec2(dot(q, u_LuceatSunMapU.xyz), dot(q, u_LuceatSunMapV.xyz)) - u_LuceatSunMapMid) / (2.0 * u_LuceatSunMapU.w) + 0.5;
+    float deep = dot(q, u_LuceatSunMapS.xyz);
+    if (u_LuceatSunMapS.w < 0.5 || any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(1.0))) || abs(deep) >= u_LuceatSunMapV.w) {
+        return -1.0;
+    }
+    float depth = (u_LuceatSunMapV.w - deep) / (2.0 * u_LuceatSunMapV.w);
+    vec4 texel = texelFetch(u_LuceatSunMap, ivec2(at * vec2(textureSize(u_LuceatSunMap, 0))), 0);
+    if (depth > texel.r + texel.g / 255.0 + 0.001) {
+        return 0.0;
+    }
+    return depth > texel.b + 0.006 ? texel.a : 1.0;
+}
+
+vec3 sunAt(vec3 p) {
+    vec3 coarse = coarseSunAt(p);
+    float sharp = mapAt(p);
+    if (sharp < 0.0) {
+        return coarse;
+    }
+    // only the coarse volume knows the colour of stained glass
+    float strongest = max(coarse.r, max(coarse.g, coarse.b));
+    return (strongest > 0.05 ? coarse / strongest : vec3(1.0)) * sharp;
 }
 
 float cell(vec2 p) {
@@ -181,6 +217,10 @@ void main() {
     if (wet) {
         len = min(len, 32.0);
     }
+    float seenAt = len / REACH;
+    if (!wet) {
+        len = min(len, mix(REACH, 24.0, Inside.w));
+    }
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + Params.z);
     int steps = int(Params.w);
     vec3 sum = vec3(0.0);
@@ -210,7 +250,12 @@ void main() {
             amount *= 0.35;
         }
     }
-    vec3 ray = lit * (amount * phase * Colour.w);
+    vec3 scattered = lit * amount;
+    if (!wet) {
+        // under a roof a beam is as bright as the stretch of lit air along the ray, so it stands out
+        scattered = mix(scattered, vec3(1.0) - exp(-lit * len * 0.3), Inside.w);
+    }
+    vec3 ray = scattered * (phase * Colour.w);
     float top = max(ray.r, max(ray.g, ray.b));
     // facing the sun the sum runs far past white, so it eases into a ceiling instead
     float ceiling = Limit.x * mix(1.0, 0.65, smoothstep(0.75, 0.97, toward));
@@ -222,7 +267,7 @@ void main() {
     if (Limit.w > 0.0) {
         ray += vec3(Limit.w * beams(dither));
     }
-    fragColor = vec4(ray * tint, len / REACH);
+    fragColor = vec4(ray * tint, seenAt);
 }
 
 #endif

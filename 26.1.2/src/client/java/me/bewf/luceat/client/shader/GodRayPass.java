@@ -28,6 +28,7 @@ import me.bewf.luceat.client.compat.IrisCompat;
 import me.bewf.luceat.client.config.LuceatConfig;
 import me.bewf.luceat.client.light.SunLight;
 import me.bewf.luceat.client.shadow.SunCache;
+import me.bewf.luceat.client.shadow.SunMap;
 import me.bewf.luceat.client.sky.CloudUniform;
 import me.bewf.luceat.client.sky.GroundFog;
 
@@ -50,8 +51,9 @@ import org.lwjgl.system.MemoryStack;
 public final class GodRayPass {
 	private static final Identifier VERTEX = Identifier.withDefaultNamespace("core/screenquad");
 	private static final Identifier FRAGMENT = Identifier.fromNamespaceAndPath("luceat", "core/godrays");
-	private static final int DATA_SIZE = 176;
+	private static final int DATA_SIZE = 192;
 	private static final int STEPS = 20;
+	private static final int ROOFED_STEPS = 28;
 	private static final float[][] AROUND_EYE = {
 		{0.0F, 0.0F}, {-1.5F, 0.0F}, {1.5F, 0.0F}, {-3.0F, 0.0F}, {3.0F, 0.0F},
 		{0.0F, 1.5F}, {0.0F, 3.0F}, {-1.5F, 1.5F}, {1.5F, 1.5F}
@@ -101,7 +103,12 @@ public final class GodRayPass {
 		}
 		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		float[] sun = SunLight.values(level, partial, config);
-		int sky = level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.x, camera.y, camera.z));
+		// a window can light the air in view while the eye itself stands in the dark
+		Vec3 look = minecraft.player.getLookAngle();
+		int sky = 0;
+		for (int ahead = 0; ahead <= 12; ahead += 4) {
+			sky = Math.max(sky, level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.add(look.scale(ahead)))));
+		}
 		open += (Math.min(1.0F, sky / 4.0F) - open) * 0.05F;
 		boolean wet = minecraft.player.isUnderWater();
 		float hidden = hiddenSun(sun);
@@ -197,7 +204,7 @@ public final class GodRayPass {
 	/** The most the shafts may add to the picture, far lower in the open where they cover the whole view. */
 	private static float ceiling(float sunHeight, boolean wet, float enclosed, float setting) {
 		float open = 0.22F + 0.1F * (1.0F - smooth(0.1F, 0.55F, sunHeight));
-		return (wet ? 0.45F : open + (0.7F - open) * enclosed) * (0.4F + setting);
+		return (wet ? 0.45F : open + (0.45F - open) * enclosed) * (0.4F + setting);
 	}
 
 	private static float smooth(float from, float to, float value) {
@@ -210,6 +217,7 @@ public final class GodRayPass {
 		int previous = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
 		GL20.glUseProgram(program);
 		SunCache.bind(program);
+		SunMap.bind(program);
 		GL20.glUseProgram(previous);
 	}
 
@@ -222,7 +230,7 @@ public final class GodRayPass {
 		float green = wet ? 0.72F : 0.92F - 0.22F * low;
 		float blue = wet ? 0.86F : 0.70F - 0.42F * low;
 		float high = Math.max(0.0F, Math.min(1.0F, (sun[1] - 0.7F) / 0.25F));
-		float power = strength * (wet ? 0.65F : (0.55F + 0.75F * low) * (1.0F - 0.5F * high) * (boost + (7.0F - boost) * room) * (1.0F + 0.8F * haze));
+		float power = strength * (wet ? 0.65F : (0.55F + 0.75F * low) * (1.0F - 0.5F * high) * (boost + (2.4F - boost) * room) * (1.0F + 0.8F * haze));
 		float time = (float) (System.nanoTime() / 1.0E9 % 1024.0);
 		// where the sun sits on screen, for the streaks that fan out from it
 		FORWARD.transform(ON_SCREEN.set(sun[0], sun[1], sun[2], 0.0F));
@@ -230,16 +238,18 @@ public final class GodRayPass {
 		if (beams <= 0.0F) {
 			ON_SCREEN.set(0.0F, 0.0F, 0.0F, 1.0F);
 		}
+		float[] corner = SunMap.offset(camera);
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			Std140Builder builder = Std140Builder.onStack(stack, DATA_SIZE)
 					.putMat4f(INVERSE)
 					.putVec4(sun[0], sun[1], sun[2], 0.45F + 0.55F * burst)
 					.putVec4((float) (camera.x - SunCache.originX()), (float) (camera.y - SunCache.originY()), (float) (camera.z - SunCache.originZ()), time)
 					.putVec4(red, green, blue, power)
-					.putVec4(device.isZZeroToOne() ? 1.0F : 0.0F, wet ? 1.0F : 0.0F, TaaPass.jitterPhase(), STEPS)
+					.putVec4(device.isZZeroToOne() ? 1.0F : 0.0F, wet ? 1.0F : 0.0F, TaaPass.jitterPhase(), room > 0.5F ? ROOFED_STEPS : STEPS)
 					.putVec4(wrap(camera.x), (float) camera.y, wrap(camera.z), dust)
-					.putVec4(0.6F * room, (26.0F - 21.0F * room) / (1.0F + haze), 0.03F + 0.07F * room, 0.45F - 0.3F * room)
-					.putVec4(ceiling, ON_SCREEN.x / ON_SCREEN.w * 0.5F + 0.5F, ON_SCREEN.y / ON_SCREEN.w * 0.5F + 0.5F, beams);
+					.putVec4(0.6F * room, (26.0F - 21.0F * room) / (1.0F + haze), 0.03F + 0.22F * room, 0.45F - 0.3F * room)
+					.putVec4(ceiling, ON_SCREEN.x / ON_SCREEN.w * 0.5F + 0.5F, ON_SCREEN.y / ON_SCREEN.w * 0.5F + 0.5F, beams)
+					.putVec4(corner[0], corner[1], corner[2], room);
 			encoder.writeToBuffer(data.slice(), builder.get());
 		}
 	}
