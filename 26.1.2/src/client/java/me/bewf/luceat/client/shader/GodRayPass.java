@@ -105,9 +105,12 @@ public final class GodRayPass {
 		float[] sun = SunLight.values(level, partial, config);
 		// a window can light the air in view while the eye itself stands in the dark
 		Vec3 look = minecraft.player.getLookAngle();
+		Vec3 side = new Vec3(-look.z, 0.0, look.x).normalize();
 		int sky = 0;
 		for (int ahead = 0; ahead <= 12; ahead += 4) {
-			sky = Math.max(sky, level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.add(look.scale(ahead)))));
+			for (int across = -4; across <= 4; across += 4) {
+				sky = Math.max(sky, level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.add(look.scale(ahead)).add(side.scale(across)))));
+			}
 		}
 		open += (Math.min(1.0F, sky / 4.0F) - open) * 0.05F;
 		boolean wet = minecraft.player.isUnderWater();
@@ -135,13 +138,14 @@ public final class GodRayPass {
 			ensureTargets(device, main.width, main.height);
 			CommandEncoder encoder = device.createCommandEncoder();
 			float enclosed = Math.max(room, smooth(0.05F, 0.4F, 1.0F - SunCache.openness()));
-			upload(device, encoder, sun, strength, haze, wet, config.rayDust ? enclosed : 0.0F, ceiling(sun[1], wet, enclosed, config.godRays));
+			upload(device, encoder, sun, strength, haze, wet, config.rayDust ? enclosed : 0.0F, ceiling(sun[1], wet, enclosed, config.godRays) * (wet ? 1.0F : 1.0F + 0.35F * room));
 			var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 			bindSunVolume();
 			try (RenderPass pass = encoder.createRenderPass(() -> "Luceat god rays", raysView, OptionalInt.empty())) {
 				pass.setPipeline(trace);
 				pass.setUniform("GodRayData", data);
 				pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
+				pass.bindTexture("InSampler", main.getColorTextureView(), nearest);
 				pass.draw(0, 3);
 			}
 			try (RenderPass pass = encoder.createRenderPass(() -> "Luceat god rays blend", scratchView, OptionalInt.empty())) {
@@ -230,7 +234,7 @@ public final class GodRayPass {
 		float green = wet ? 0.72F : 0.92F - 0.22F * low;
 		float blue = wet ? 0.86F : 0.70F - 0.42F * low;
 		float high = Math.max(0.0F, Math.min(1.0F, (sun[1] - 0.7F) / 0.25F));
-		float power = strength * (wet ? 0.65F : (0.55F + 0.75F * low) * (1.0F - 0.5F * high) * (boost + (2.4F - boost) * room) * (1.0F + 0.8F * haze));
+		float power = strength * (wet ? 0.65F : (0.55F + 0.75F * low) * (1.0F - 0.5F * high) * (boost + (3.8F - boost) * room) * (1.0F + 0.8F * haze));
 		float time = (float) (System.nanoTime() / 1.0E9 % 1024.0);
 		// where the sun sits on screen, for the streaks that fan out from it
 		FORWARD.transform(ON_SCREEN.set(sun[0], sun[1], sun[2], 0.0F));
@@ -298,7 +302,7 @@ public final class GodRayPass {
 					.withDepthStencilState(Optional.empty())
 					.withCull(false);
 			switch (key) {
-				case "trace" -> builder.withSampler("DepthSampler").withUniform("GodRayData", UniformType.UNIFORM_BUFFER);
+				case "trace" -> builder.withSampler("DepthSampler").withSampler("InSampler").withUniform("GodRayData", UniformType.UNIFORM_BUFFER);
 				case "composite" -> builder.withSampler("DepthSampler").withSampler("InSampler").withSampler("RaySampler")
 						.withUniform("GodRayData", UniformType.UNIFORM_BUFFER).withShaderDefine("LUCEAT_COMPOSITE");
 				default -> builder.withSampler("InSampler").withShaderDefine("LUCEAT_COPY");

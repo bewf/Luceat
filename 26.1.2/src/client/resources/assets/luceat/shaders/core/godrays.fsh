@@ -15,9 +15,9 @@ void main() {
 #else
 
 uniform sampler2D DepthSampler;
+uniform sampler2D InSampler;
 
 #ifdef LUCEAT_COMPOSITE
-uniform sampler2D InSampler;
 uniform sampler2D RaySampler;
 #else
 uniform sampler3D u_LuceatSunVolume;
@@ -210,6 +210,21 @@ float beams(float dither) {
     return open * open * smoothstep(0.42, 0.82, fan) * fall * down;
 }
 
+// daylight falling in through an opening, whichever side of the sky the sun is on
+vec3 spill(float dither) {
+    vec2 size = vec2(textureSize(DepthSampler, 0));
+    float slant = (fract(dither * 7.31) - 0.5) * 0.18 * size.y / size.x;
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 16; i++) {
+        float k = (float(i) + dither) / 16.0;
+        vec2 at = texCoord + vec2(slant, 0.3) * k;
+        if (at == clamp(at, 0.0, 1.0) && textureLod(DepthSampler, at, 0.0).r >= 0.99999) {
+            sum += textureLod(InSampler, at, 0.0).rgb * (1.0 - k);
+        }
+    }
+    return sum * 0.044;
+}
+
 void main() {
     vec3 dir;
     float len = reachAt(texCoord, dir);
@@ -253,7 +268,7 @@ void main() {
     vec3 scattered = lit * amount;
     if (!wet) {
         // under a roof a beam is as bright as the stretch of lit air along the ray, so it stands out
-        scattered = mix(scattered, vec3(1.0) - exp(-lit * len * 0.3), Inside.w);
+        scattered = mix(scattered, vec3(1.0) - exp(-lit * len * 0.5), Inside.w);
     }
     vec3 ray = scattered * (phase * Colour.w);
     float top = max(ray.r, max(ray.g, ray.b));
@@ -267,7 +282,11 @@ void main() {
     if (Limit.w > 0.0) {
         ray += vec3(Limit.w * beams(dither));
     }
-    fragColor = vec4(ray * tint, seenAt);
+    ray *= tint * mix(vec3(1.0), vec3(1.0, 0.92, 0.8), Inside.w);
+    if (!wet && Inside.w > 0.0) {
+        ray += spill(dither) * Inside.w;
+    }
+    fragColor = vec4(ray, seenAt);
 }
 
 #endif
